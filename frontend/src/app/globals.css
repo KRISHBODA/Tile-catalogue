@@ -1961,7 +1961,74 @@ select:not([multiple]):is(:not([size]), [size="1"]) {
   background-size: 16px 16px;
   cursor: pointer;
 }
-select:disabled { cursor: not-allowed; }
 @media (forced-colors: active) {
   select:not([multiple]):is(:not([size]), [size="1"]) { appearance: auto; background-image: none; }
 }
+
+/* =====================================================
+   CATALOGUE BUILDER — PRINT OPTIMIZATIONS
+   ===================================================== */
+@media print {
+  html,
+  body {
+    width: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body > *:not(#catalogue-print-root) {
+    display: none !important;
+  }
+  #catalogue-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  #catalogue-print-root .previewSheet {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  #catalogue-print-root .previewToolbar,
+  #catalogue-print-root .previewRemark {
+    display: none !important;
+  }
+  .layoutContainer {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  .layoutContainer > aside,
+  .layoutContainer > .mainContent > header,
+  .layoutContainer > .skipLink {
+    display: none !important;
+  }
+  .layoutContainer > .mainContent {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+  .layoutContainer > .mainContent > main {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
+

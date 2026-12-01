@@ -111,9 +111,10 @@
     "indexTitle": "Index",
     "indexFooter": "Explore the collection",
     "collectionLabel": "Collection",
+    "scanVirtual": "Scan & tap for virtual",
+    "scanDetails": "Scan for product details",
     "randoms": "Random faces",
-    "faceLabel": "Random {number}",
-    "mainTileImage": "Tile JPEG",
+    "faceLabel": "Face {number}",
     "roomLabel": "Room preview",
     "returnToIndex": "Return to index",
     "roomCount": "Room image {current} of {total}"

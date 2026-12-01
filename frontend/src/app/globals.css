@@ -1965,3 +1965,99 @@ select:disabled { cursor: not-allowed; }
 @media (forced-colors: active) {
   select:not([multiple]):is(:not([size]), [size="1"]) { appearance: auto; background-image: none; }
 }
+
+/* Print every catalogue sheet as a separate PDF page from the History preview. */
+@media print {
+  @page coverSheet { size: 275.52mm 390mm; margin: 0; }
+  @page landscapeA3 { size: 390mm 275.52mm; margin: 0; }
+  @page indexSheet { size: 390mm 275.52mm; margin: 0; }
+  @page portraitSheet { size: 275.52mm 390mm; margin: 0; }
+  @page landscapeSheet { size: 390mm 275.52mm; margin: 0; }
+
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body > *:not(#catalogue-print-root) { display: none !important; }
+  #catalogue-print-root {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  #catalogue-print-root [data-print-sheet] {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  #catalogue-print-root [data-print-sheet][data-viewer-only] {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  #catalogue-print-root [data-catalogue-page] {
+    display: block !important;
+    position: relative !important;
+    float: none !important;
+    overflow: hidden !important;
+    break-after: page !important;
+    page-break-after: always !important;
+    break-before: auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  #catalogue-print-root [data-catalogue-page][data-page-type="product"] {
+    display: grid !important;
+    grid-template-columns: .92fr 1.08fr !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+    gap: 4% !important;
+    padding: 3.5% !important;
+  }
+  #catalogue-print-root [data-catalogue-page][data-page-type="index"] {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  #catalogue-print-root [data-catalogue-page][data-page-type="room"] {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  #catalogue-print-root [data-catalogue-page] ~ [data-catalogue-page] {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+  #catalogue-print-root [data-catalogue-page]:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  #catalogue-print-root [data-print-toolbar],
+  #catalogue-print-root [data-print-remark] { display: none !important; }
+}

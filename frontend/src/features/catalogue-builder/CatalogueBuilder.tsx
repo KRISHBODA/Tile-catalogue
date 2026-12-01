@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ArrowDownToLine, ArrowUpLeft, Eye, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { catalogueService } from '@/services/catalogueService';
 import { useTranslation } from '@/context';
 import type { CatalogueDesign } from '@/features/catalogue';
@@ -396,7 +397,7 @@ export function CatalogueBuilder() {
           </select>
         </label>
         <span className={styles.qualityLabel}><Printer size={15} />Print quality</span>
-        <span className={styles.qualityHint}>Source artwork and original product photos are retained. In the print dialog choose “Save as PDF” and 100% scale.</span>
+        <span className={styles.qualityHint}>For full-size pages, choose “Save as PDF”, Pages: All, Pages per sheet: 1, Paper size: Default, and Scale: 100%.</span>
       </div>
       <div className={`${styles.workarea} ${preview ? styles.previewMode : ''}`}>
         <section className={styles.layouts} aria-label="Page layouts">
@@ -500,9 +501,10 @@ export function CatalogueBuilder() {
         </aside>
       </div>
       {preview && printRoot && createPortal(
-        <section className={`${styles.previewSheet} ${viewerOnly ? styles.viewerOnly : ''}`} data-quality={quality.toLowerCase()}>
-          <header className={styles.previewToolbar} aria-label={t('catalogueBuilder.previewControls')}>
+        <section className={`${styles.previewSheet} ${viewerOnly ? styles.viewerOnly : ''}`} data-print-sheet data-viewer-only={viewerOnly ? '' : undefined} data-quality={quality.toLowerCase()}>
+          <header className={styles.previewToolbar} data-print-toolbar aria-label={t('catalogueBuilder.previewControls')}>
             <div className={styles.previewToolbarActions}>
+              <span className={styles.previewPrintHint}>Print settings: All pages · 1 per sheet · Default paper · 100% scale</span>
               <button className={styles.previewDownload} onClick={() => setPrintPending(true)} disabled={printPending || loading} aria-label={t('catalogueBuilder.downloadPdf')} title={t('catalogueBuilder.downloadPdf')}>
                 <ArrowDownToLine size={18} />
               </button>
@@ -512,10 +514,11 @@ export function CatalogueBuilder() {
               }} aria-label={t('catalogueBuilder.closePreview')} title={t('catalogueBuilder.closePreview')}><X size={18} /></button>
             </div>
           </header>
-          {remarks && <p className={styles.previewRemark}>{remarks}</p>}
+          {remarks && <p className={styles.previewRemark} data-print-remark>{remarks}</p>}
           {activeStoryPages.map((src, index) => (
             <section
               className={`${styles.cataloguePage} ${index === 0 ? styles.portraitPage : styles.landscapePage}`}
+              data-catalogue-page
               key={src}
               aria-label={t('catalogueBuilder.storyPageNumber', { number: index + 1 })}
             >
@@ -523,7 +526,7 @@ export function CatalogueBuilder() {
             </section>
           ))}
           {indexPages.map(({ page, products: pageProducts }) => (
-            <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} key={`index-${page}`}>
+            <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} data-catalogue-page data-page-type="index" key={`index-${page}`}>
               <header className={styles.dynamicIndexHeading}>
                 <div>
                   <strong>{name || t('catalogueBuilder.indexTitle')}</strong>
@@ -559,17 +562,29 @@ export function CatalogueBuilder() {
             const roomImages = product.media.filter((media) => media.role === 'preview');
             const pageNumbers = productPageNumbers[product.id];
             const variant = product.variants?.[0];
+            const collectionName = product.collection || product.availableCollection || '';
+            const surfaceValue = product.surface || variant?.surface || product.availableSurface || '—';
+            const sizeValue = product.size || variant?.size || product.availableSize || '—';
             const thickness = product.thickness || variant?.thickness || product.availableThickness;
+            const thicknessValue = thickness ? `${thickness}${/mm/i.test(thickness) ? '' : ' mm'}` : '—';
+            const virtualUrl = product.url360?.trim() || '';
+            const qrValue = virtualUrl || [
+              `Product: ${product.name}`,
+              `Collection: ${collectionName || '—'}`,
+              `Surface: ${surfaceValue}`,
+              `Size: ${sizeValue}`,
+              `Thickness: ${thicknessValue}`,
+            ].join('\n');
             return (
               <Fragment key={product.id}>
-                <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage}`}>
+                <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage}`} data-catalogue-page data-page-type="product">
                   <div className={styles.tileHero}>
                     {tileFaces[0] ? <ProductImage id={tileFaces[0].id} alt={product.name} /> : <div className={styles.missingTile}>{product.name}</div>}
                     {logo && <img className={styles.flaisSeal} src="/catalogue-themes/flais-book/flais-seal.png" alt="Flais Granito" />}
                   </div>
                   <div className={`${styles.productDetails} ${randomFaces.length === 0 ? styles.productDetailsCompact : ''}`}>
                     <div className={styles.collectionMark}>
-                      <strong>{(product.surface || product.collection || '').toUpperCase()}</strong>
+                      <strong>{(collectionName || surfaceValue).toUpperCase()}</strong>
                       <span>{t('catalogueBuilder.collectionLabel')}</span>
                     </div>
                     {randomFaces.length > 0 && (
@@ -578,7 +593,7 @@ export function CatalogueBuilder() {
                           {randomFaces.map((face, index) => (
                             <figure key={`${face.id}-${index}`}>
                               <ProductImage id={face.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 1}`} />
-                              <figcaption>{face.id === tileFaces[0]?.id ? t('catalogueBuilder.mainTileImage') : t('catalogueBuilder.faceLabel', { number: tileFaces.findIndex((tileFace) => tileFace.id === face.id) })}</figcaption>
+                              <figcaption>{t('catalogueBuilder.faceLabel', { number: index + 1 })}</figcaption>
                             </figure>
                           ))}
                         </div>
@@ -588,20 +603,30 @@ export function CatalogueBuilder() {
                       <h2>{product.name}</h2>
                       {product.extraName && <p>{product.extraName}</p>}
                     </div>
-                    <dl className={styles.productSpecs}>
-                      {[
-                        [t('catalogue.fields.surface'), product.surface || variant?.surface || product.availableSurface || '—'],
-                        [t('catalogue.fields.size'), product.size || variant?.size || product.availableSize || '—'],
-                        [t('catalogue.fields.thickness'), thickness ? `${thickness}${/mm/i.test(thickness) ? '' : ' mm'}` : '—'],
-                        [t('catalogue.fields.body'), product.body || variant?.body || product.availableBody || '—'],
-                      ]
-                        .map(([label, value]) => (
+                    <div className={styles.productBottom}>
+                      <div className={styles.qrCallout}>
+                        <QRCodeSVG
+                          value={qrValue}
+                          size={144}
+                          level="M"
+                          marginSize={4}
+                          title={virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}
+                        />
+                        <span>{virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}</span>
+                      </div>
+                      <dl className={styles.productSpecs}>
+                        {[
+                          [t('catalogue.fields.surface'), surfaceValue],
+                          [t('catalogue.fields.size'), sizeValue],
+                          [t('catalogue.fields.thickness'), thicknessValue],
+                        ].map(([label, value]) => (
                           <div key={label}>
                             <dt>{label}</dt>
                             <dd>{value}</dd>
                           </div>
                         ))}
-                    </dl>
+                      </dl>
+                    </div>
                     <a className={styles.returnToIndex} href="#catalogue-index">
                       <ArrowUpLeft size={14} strokeWidth={1.8} />
                       <span>{t('catalogueBuilder.returnToIndex')}</span>
@@ -610,7 +635,7 @@ export function CatalogueBuilder() {
                   </div>
                 </section>
                 {roomImages.map((room, index) => (
-                  <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} key={room.id}>
+                  <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
                     <ProductImage id={room.id} alt={`${product.name} ${t('catalogueBuilder.roomLabel')}`} />
                     <footer className={styles.roomCaption}>
                       <strong>{product.name}</strong>
@@ -623,8 +648,24 @@ export function CatalogueBuilder() {
             );
           })}
           {includeTechnical &&
-            technicalPages.map((src, index) => (
-              <section className={`${styles.cataloguePage} ${index === technicalPages.length - 1 ? styles.portraitPage : styles.landscapePage} ${styles.technicalPage}`} key={src}>
+            technicalPages.map((src, index) => index === technicalPages.length - 1 ? (
+              <section className={`${styles.cataloguePage} ${styles.portraitPage} ${styles.closingPage}`} data-catalogue-page key={src} aria-label="Catalogue contact page">
+                <div className={styles.closingFooter}>
+                  <div className={styles.closingContact}>
+                    <img src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
+                    <strong>Mfg By Keval Granito LLP</strong>
+                    <p>Mfg By Keval Granito LLP</p>
+                    <p>Survey No. 151/p1, Unchi Mandal, Halvad Highway,<br />Morbi, Gujarat 363642.</p>
+                    <p className={styles.closingLinks}>info@flaisgranito.com <span>|</span> www.flaisgranito.com</p>
+                  </div>
+                  <div className={styles.closingSlogan} aria-label="It's different">
+                    <span>It's</span>
+                    <strong>DIFFERENT</strong>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.technicalPage}`} data-catalogue-page key={src}>
                 <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.technicalPageNumber', { number: index + 1 })} />
               </section>
             ))}

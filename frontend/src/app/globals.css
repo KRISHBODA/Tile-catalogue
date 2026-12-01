@@ -2059,5 +2059,31 @@ select:disabled { cursor: not-allowed; }
     page-break-after: auto !important;
   }
   #catalogue-print-root [data-print-toolbar],
-  #catalogue-print-root [data-print-remark] { display: none !important; }
+  #catalogue-print-root [data-print-remark],
+  #catalogue-print-root .previewToolbar,
+  #catalogue-print-root .previewRemark { display: none !important; }
+
+  .layoutContainer {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  .layoutContainer > aside,
+  .layoutContainer > .mainContent > header,
+  .layoutContainer > .skipLink { display: none !important; }
+  .layoutContainer > .mainContent {
+    display: block !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+  .layoutContainer > .mainContent > main {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
 }

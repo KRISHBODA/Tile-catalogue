@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# WORKSPACE GUARD: BACKEND LOCK PRE-COMMIT HOOK
+# ==============================================================================
+
+# Check if any staged files are inside backend/
+BACKEND_CHANGES=$(git diff --cached --name-only | grep '^backend/' || true)
+
+if [ -n "$BACKEND_CHANGES" ]; then
+  # Check for authorization:
+  # 1. ALLOW_BACKEND=1 environment variable
+  # 2. Or Git committer email is Shubham Prajapati
+  USER_EMAIL=$(git config user.email || true)
+
+  if [ "$ALLOW_BACKEND" = "1" ] || [[ "$USER_EMAIL" == *"shubhamprajapati"* ]]; then
+    echo "🔓 [WORKSPACE GUARD] Authorized administrator detected ($USER_EMAIL). Backend changes permitted."
+    exit 0
+  fi
+
+  echo ""
+  echo "🛑 ====================================================================="
+  echo "🛑 [WORKSPACE GUARD] COMMIT REJECTED!"
+  echo "🛑 Changes to the 'backend/' directory are locked and strictly prohibited."
+  echo "🛑 You are attempting to commit modifications to:"
+  echo "$BACKEND_CHANGES" | sed 's/^/🛑   - /'
+  echo "🛑"
+  echo "🛑 All feature development in this workspace must be limited to 'frontend/'."
+  echo "🛑 If backend changes are genuinely required, contact the backend lead."
+  echo "🛑 ====================================================================="
+  echo ""
+  exit 1
+fi
+
+exit 0

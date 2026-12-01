@@ -1,0 +1,4 @@
+# CODEOWNERS for Tile Catalogue Repository
+# Backend changes require Shubham Prajapati's review and approval.
+
+/backend/ @shubhamprajapati

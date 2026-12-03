@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ArrowDownToLine, ArrowUpLeft, Eye, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
@@ -10,7 +11,16 @@ import { useTranslation } from '@/context';
 import type { CatalogueDesign } from '@/features/catalogue';
 import styles from './builder.module.css';
 
-type Section = 'story' | 'index' | 'subIndex' | 'design' | 'divider' | 'technical';
+type Section = 'story' | 'index' | 'subIndex' | 'design' | 'divider' | 'technical' | 'contact';
+type ProductFacet = 'collection' | 'surface' | 'size' | 'body';
+
+const productFacets: ProductFacet[] = ['collection', 'surface', 'size', 'body'];
+const allFacetLabels: Record<ProductFacet, string> = {
+  collection: 'allCollections',
+  surface: 'allSurfaces',
+  size: 'allSizes',
+  body: 'allBodies',
+};
 
 const openingPages = Array.from({ length: 10 }, (_, index) =>
   `/catalogue-themes/endless-2026/opening-${String(index + 1).padStart(2, '0')}.jpg`,
@@ -18,8 +28,8 @@ const openingPages = Array.from({ length: 10 }, (_, index) =>
 const marvelStoryPages = Array.from({ length: 7 }, (_, index) =>
   `/catalogue-themes/flais-book/intro-${String(index + 1).padStart(2, '0')}.jpg`,
 );
-const technicalPages = Array.from({ length: 5 }, (_, index) =>
-  `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.${index === 4 ? 'png' : 'jpg'}`,
+const technicalPages = Array.from({ length: 4 }, (_, index) =>
+  `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.jpg`,
 );
 
 const storyTemplates = [
@@ -39,13 +49,26 @@ const storyTemplates = [
   },
 ];
 
+const indexTemplates = [
+  { id: 'round-index', label: 'roundIndexName' },
+  { id: 'square-index', label: 'squareIndexName' },
+  { id: 'compact-index', label: 'compactIndexName' },
+];
+
+const designTemplates = [
+  { id: 'balanced-design', label: 'balancedDesignName' },
+  { id: 'hero-focus-design', label: 'heroFocusDesignName' },
+  { id: 'details-focus-design', label: 'detailsFocusDesignName' },
+];
+
 const layouts: Record<Section, string[]> = {
   story: storyTemplates.map((template) => template.id),
-  index: ['selected-designs'],
+  index: indexTemplates.map((template) => template.id),
   subIndex: [],
-  design: [],
+  design: designTemplates.map((template) => template.id),
   divider: [],
   technical: ['endless-technical'],
+  contact: ['flais-contact'],
 };
 
 const sectionKeys: Record<Section, string> = {
@@ -55,9 +78,23 @@ const sectionKeys: Record<Section, string> = {
   design: 'designSection',
   divider: 'dividerSection',
   technical: 'technicalSection',
+  contact: 'contactSection',
 };
 
 const indexPageCapacity = 42;
+
+function getIndexGridStyle(productCount: number, layout: string) {
+  const columns = Math.min(layout === 'compact-index' ? 3 : 7, productCount);
+  const rows = Math.ceil(productCount / columns);
+  const swatchSize = layout === 'compact-index' ? 12 : Math.min(24, Math.max(16, 120 / rows - 4));
+
+  return {
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 34mm))`,
+    gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+    justifyContent: 'start',
+    '--index-swatch-size': `${swatchSize}mm`,
+  } as CSSProperties;
+}
 
 export function CatalogueBuilder() {
   const router = useRouter();
@@ -65,6 +102,13 @@ export function CatalogueBuilder() {
   const [products, setProducts] = useState<CatalogueDesign[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  const [productFilters, setProductFilters] = useState<Record<ProductFacet, string>>({
+    collection: '',
+    surface: '',
+    size: '',
+    body: '',
+  });
+  const [sortOrder, setSortOrder] = useState<'az' | 'za'>('az');
   const [name, setName] = useState('');
   const [remarks, setRemarks] = useState('');
   const [client, setClient] = useState('');
@@ -82,14 +126,16 @@ export function CatalogueBuilder() {
   const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
   const [chosen, setChosen] = useState<Record<Section, string>>({
     story: 'endless-2026',
-    index: '',
+    index: 'round-index',
     subIndex: '',
-    design: '',
+    design: 'balanced-design',
     divider: '',
     technical: 'endless-technical',
+    contact: 'flais-contact',
   });
   const [includeIndex, setIncludeIndex] = useState(true);
   const [includeTechnical, setIncludeTechnical] = useState(true);
+  const [includeContact, setIncludeContact] = useState(true);
 
   useEffect(() => {
     let root = document.getElementById('catalogue-print-root');
@@ -133,7 +179,10 @@ export function CatalogueBuilder() {
           ...current,
           ...saved.chosen,
           story: saved.chosen?.story ?? current.story,
+          index: saved.chosen?.index || current.index,
+          design: saved.chosen?.design || current.design,
           technical: saved.chosen?.technical ?? current.technical,
+          contact: saved.chosen?.contact ?? current.contact,
         }));
         setIncludeIndex(
           typeof saved.includeIndex === 'boolean'
@@ -143,6 +192,7 @@ export function CatalogueBuilder() {
               : true,
         );
         setIncludeTechnical(saved.includeTechnical !== false);
+        setIncludeContact(saved.includeContact !== false);
         setClient(saved.client || '');
         setPublicCatalogue(!!saved.publicCatalogue);
         setLogo(saved.logo !== false);
@@ -159,12 +209,41 @@ export function CatalogueBuilder() {
   }, []);
 
   const visible = useMemo(
-    () =>
-      products.filter((product) =>
-        `${product.name} ${product.collection} ${product.size}`.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [products, query],
+    () => {
+      const filtered = products.filter((product) => {
+        const matchesSearch = `${product.name} ${product.extraName} ${product.collection} ${product.size} ${product.surface} ${product.body}`
+          .toLowerCase()
+          .includes(query.toLowerCase());
+        const matchesFacets = productFacets.every((facet) => {
+          const selectedValue = productFilters[facet];
+          if (!selectedValue) return true;
+          const values = [product[facet], product[`available${facet[0].toUpperCase()}${facet.slice(1)}` as keyof CatalogueDesign]]
+            .filter((value): value is string => typeof value === 'string' && !!value.trim());
+          if (facet === 'size' || facet === 'surface' || facet === 'body') {
+            values.push(...product.variants.map((variant) => variant[facet]));
+          }
+          return values.some((value) => value.toLowerCase() === selectedValue.toLowerCase());
+        });
+        return matchesSearch && matchesFacets;
+      });
+      return filtered.sort((a, b) =>
+        sortOrder === 'az'
+          ? a.name.localeCompare(b.name, undefined, { numeric: true })
+          : b.name.localeCompare(a.name, undefined, { numeric: true }),
+      );
+    },
+    [products, query, productFilters, sortOrder],
   );
+
+  const facetOptions = useMemo(() => Object.fromEntries(productFacets.map((facet) => {
+    const values = products.flatMap((product) => {
+      const base = [product[facet], product[`available${facet[0].toUpperCase()}${facet.slice(1)}` as keyof CatalogueDesign]]
+        .filter((value): value is string => typeof value === 'string' && !!value.trim());
+      if (facet === 'size' || facet === 'surface' || facet === 'body') base.push(...product.variants.map((variant) => variant[facet]));
+      return base;
+    });
+    return [facet, Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
+  })) as Record<ProductFacet, string[]>, [products]);
 
   const selectedProducts = products.filter((product) => selected.includes(product.id));
   const activeStory = storyTemplates.find((template) => template.id === chosen.story);
@@ -174,16 +253,6 @@ export function CatalogueBuilder() {
     page: index,
     products: selectedProducts.slice(index * indexPageCapacity, (index + 1) * indexPageCapacity),
   }));
-  const productPageNumbers = useMemo(() => {
-    let page = activeStoryPages.length + indexPageCount + 1;
-    return Object.fromEntries(selectedProducts.map((product) => {
-      const tilePage = page++;
-      const previewPages = product.media
-        .filter((media) => media.role === 'preview')
-        .map(() => page++);
-      return [product.id, { tilePage, previewPages }];
-    }));
-  }, [activeStoryPages.length, indexPageCount, selectedProducts]);
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
 
@@ -194,6 +263,7 @@ export function CatalogueBuilder() {
     chosen,
     includeIndex,
     includeTechnical,
+    includeContact,
     client,
     publicCatalogue,
     logo,
@@ -285,21 +355,31 @@ export function CatalogueBuilder() {
   const renderLayoutCard = (section: Section, layout: string) => {
     const isStory = section === 'story';
     const isIndex = section === 'index';
+    const isDesign = section === 'design';
     const template = isStory ? storyTemplates.find((item) => item.id === layout) : undefined;
+    const indexTemplate = isIndex ? indexTemplates.find((item) => item.id === layout) : undefined;
+    const designTemplate = isDesign ? designTemplates.find((item) => item.id === layout) : undefined;
+    const isContact = section === 'contact';
     const active = isStory
       ? chosen.story === layout
       : isIndex
-        ? includeIndex
+        ? includeIndex && chosen.index === layout
         : section === 'technical'
           ? includeTechnical
-          : chosen[section] === layout;
+          : isContact
+            ? includeContact
+            : chosen[section] === layout;
     const label = template
       ? t(`catalogueBuilder.${template.label}`)
       : isIndex
-        ? t('catalogueBuilder.selectedDesignIndexName')
-        : t('catalogueBuilder.technicalTemplateName');
-    const count = template?.count ?? (isIndex ? indexPageCount : technicalPages.length);
-    const image = template?.src ?? (isIndex ? '/catalogue-themes/endless-2026/index-preview.jpg' : technicalPages[0]);
+        ? t(`catalogueBuilder.${indexTemplate?.label ?? 'selectedDesignIndexName'}`)
+        : isContact
+          ? t('catalogueBuilder.contactTemplateName')
+          : isDesign
+            ? t(`catalogueBuilder.${designTemplate?.label}`)
+            : t('catalogueBuilder.technicalTemplateName');
+    const count = template?.count ?? (isIndex ? indexPageCount : isDesign ? selectedProducts.length : isContact ? 1 : technicalPages.length);
+    const image = template?.src ?? (isContact ? '/catalogue-themes/endless-2026/flais-wordmark.png' : isIndex ? '/catalogue-themes/endless-2026/index-preview.jpg' : technicalPages[0]);
     return (
       <button
         type="button"
@@ -308,12 +388,19 @@ export function CatalogueBuilder() {
         aria-pressed={active}
         onClick={() => {
           if (isStory) setChosen((current) => ({ ...current, story: current.story === layout ? '' : layout }));
-          else if (isIndex) setIncludeIndex((current) => !current);
-          else if (section === 'technical') setIncludeTechnical((current) => !current);
+          else if (isIndex) {
+            if (includeIndex && chosen.index === layout) setIncludeIndex(false);
+            else {
+              setChosen((current) => ({ ...current, index: layout }));
+              setIncludeIndex(true);
+            }
+          } else if (section === 'technical') setIncludeTechnical((current) => !current);
+          else if (isContact) setIncludeContact((current) => !current);
+          else if (isDesign) setChosen((current) => ({ ...current, design: layout }));
         }}
       >
         {isIndex ? (
-          <div className={`${styles.indexTemplateThumb} ${styles.templateThumb}`} aria-hidden="true">
+          <div className={`${styles.indexTemplateThumb} ${styles.templateThumb} ${layout === 'square-index' ? styles.squareIndexThumb : ''} ${layout === 'compact-index' ? styles.compactIndexThumb : ''}`} aria-hidden="true">
             <span />
             <span />
             <span />
@@ -322,6 +409,10 @@ export function CatalogueBuilder() {
             <span />
             <span />
             <span />
+          </div>
+        ) : isDesign ? (
+          <div className={`${styles.designTemplateThumb} ${layout === 'hero-focus-design' ? styles.heroFocusThumb : ''} ${layout === 'details-focus-design' ? styles.detailsFocusThumb : ''}`} aria-hidden="true">
+            <i /><i /><i /><i />
           </div>
         ) : (
           <img
@@ -346,17 +437,17 @@ export function CatalogueBuilder() {
           <h1>Catalogue Builder</h1>
         </div>
         <div className={styles.toolbar}>
-          <button aria-label="Preview catalogue" onClick={() => setPreview((value) => !value)}>
+          <button aria-label={t('catalogueBuilder.preview')} onClick={() => setPreview((value) => !value)}>
             <Eye size={17} />
-            <span>Preview</span>
+            <span>{t('catalogueBuilder.preview')}</span>
           </button>
           <button onClick={save}>
             <Save size={17} />
-            <span>Save draft</span>
+            <span>{t('catalogueBuilder.saveDraft')}</span>
           </button>
           <button className={styles.primary} onClick={print} disabled={isCreating}>
             <Printer size={17} />
-            <span>{isCreating ? 'Preparing PDF…' : 'Create PDF'}</span>
+            <span>{isCreating ? t('catalogueBuilder.preparingPdf') : t('catalogueBuilder.createPdf')}</span>
           </button>
         </div>
       </header>
@@ -368,37 +459,47 @@ export function CatalogueBuilder() {
           </button>
         </div>
       )}
-      <div className={styles.settings}>
+      <section className={styles.settings}>
+        <div className={styles.catalogueName}>
+          <label>
+            <span>{t('catalogueBuilder.catalogueName')}</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} placeholder={t('catalogueBuilder.catalogueNamePlaceholder')} />
+          </label>
+          <label>
+            <span>{t('catalogueBuilder.remarks')}</span>
+            <input value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder={t('catalogueBuilder.remarksPlaceholder')} />
+          </label>
+        </div>
         <label className={styles.toggle}>
           <input type="checkbox" checked={publicCatalogue} onChange={(event) => setPublicCatalogue(event.target.checked)} />
-          Public
+          {t('catalogueBuilder.public')}
         </label>
         <label className={styles.client}>
-          Client
+          {t('catalogueBuilder.client')}
           <select value={client} onChange={(event) => setClient(event.target.value)}>
-            <option value="">Select client</option>
-            <option>General catalogue</option>
+            <option value="">{t('catalogueBuilder.selectClient')}</option>
+            <option>{t('catalogueBuilder.generalCatalogue')}</option>
           </select>
         </label>
         <label className={styles.toggle}>
           <input type="checkbox" checked={logo} onChange={(event) => setLogo(event.target.checked)} />
-          Logo
+          {t('catalogueBuilder.logo')}
         </label>
         <label className={styles.toggle}>
           <input type="checkbox" checked={dividers} onChange={(event) => setDividers(event.target.checked)} />
-          Divider
+          {t('catalogueBuilder.divider')}
         </label>
         <label>
-          Units
+          {t('catalogueBuilder.units')}
           <select value={unit} onChange={(event) => setUnit(event.target.value)}>
             <option>mm</option>
             <option>cm</option>
             <option>in</option>
           </select>
         </label>
-        <span className={styles.qualityLabel}><Printer size={15} />Print quality</span>
-        <span className={styles.qualityHint}>For full-size pages, choose “Save as PDF”, Pages: All, Pages per sheet: 1, Paper size: Default, and Scale: 100%.</span>
-      </div>
+        <span className={styles.qualityLabel}><Printer size={15} />{t('catalogueBuilder.printQuality')}</span>
+        <span className={styles.qualityHint}>{t('catalogueBuilder.printQualityHint')}</span>
+      </section>
       <div className={`${styles.workarea} ${preview ? styles.previewMode : ''}`}>
         <section className={styles.layouts} aria-label="Page layouts">
           <div className={styles.templateNotice}>{t('catalogueBuilder.pageArtworkNotice')}</div>
@@ -410,10 +511,14 @@ export function CatalogueBuilder() {
                   <h2>{t(`catalogueBuilder.${sectionKeys[section]}`)}</h2>
                   {section === 'index' ? (
                     <span className={styles.pendingBadge}>{t('catalogueBuilder.indexTemplateCount', { count: indexPageCount })}</span>
-                  ) : section === 'technical' ? (
+                  ) : section === 'technical' || section === 'contact' ? (
                     <span className={styles.pendingBadge}>
-                      {includeTechnical ? t('catalogueBuilder.pageCount', { count: technicalPages.length }) : t('catalogueBuilder.excluded')}
+                      {(section === 'technical' ? includeTechnical : includeContact)
+                        ? t('catalogueBuilder.pageCount', { count: section === 'technical' ? technicalPages.length : 1 })
+                        : t('catalogueBuilder.excluded')}
                     </span>
+                  ) : section === 'design' ? (
+                    <span className={styles.pendingBadge}>{t('catalogueBuilder.pageCount', { count: selectedProducts.length })}</span>
                   ) : layouts[section].length ? (
                     <span className={styles.pendingBadge}>
                       {t('catalogueBuilder.storyTemplateReady', {
@@ -442,22 +547,34 @@ export function CatalogueBuilder() {
             ))}
         </section>
         <aside className={styles.products}>
-          <div className={styles.catalogueName}>
-            <label>
-              <span>Catalogue name</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Add catalogue name" />
-            </label>
-            <label>
-              <span>Remarks</span>
-              <input value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="Add a note" />
-            </label>
-          </div>
           <div className={styles.productTools}>
             <label className={styles.search}>
               <Search size={16} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search designs" aria-label="Search designs" />
             </label>
             <span>{selectedProducts.length} selected</span>
+          </div>
+          <div className={styles.filters}>
+            {productFacets.map((facet) => (
+              <label key={facet}>
+                <span>{t(`catalogue.fields.${facet}`)}</span>
+                <select
+                  value={productFilters[facet]}
+                  onChange={(event) => setProductFilters((current) => ({ ...current, [facet]: event.target.value }))}
+                  aria-label={t(`catalogue.fields.${facet}`)}
+                >
+                  <option value="">{t(`catalogueBuilder.${allFacetLabels[facet]}`)}</option>
+                  {facetOptions[facet].map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>
+            ))}
+            <label>
+              <span>{t('catalogueBuilder.sortProducts')}</span>
+              <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as 'az' | 'za')} aria-label={t('catalogueBuilder.sortProducts')}>
+                <option value="az">{t('catalogueBuilder.sortAz')}</option>
+                <option value="za">{t('catalogueBuilder.sortZa')}</option>
+              </select>
+            </label>
           </div>
           <div className={styles.productList}>
             {loading ? (
@@ -526,23 +643,24 @@ export function CatalogueBuilder() {
             </section>
           ))}
           {indexPages.map(({ page, products: pageProducts }) => (
-            <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} data-catalogue-page data-page-type="index" key={`index-${page}`}>
+            <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} data-catalogue-page data-page-type="index" data-index-layout={chosen.index} key={`index-${page}`}>
               <header className={styles.dynamicIndexHeading}>
                 <div>
                   <strong>{name || t('catalogueBuilder.indexTitle')}</strong>
                   <span>{t('catalogueBuilder.indexKicker')}</span>
                 </div>
-                <span>{t('catalogueBuilder.indexPageNumber', { current: page + 1, total: indexPageCount })}</span>
               </header>
-              <div className={styles.dynamicIndexGrid}>
+              <div className={`${styles.dynamicIndexGrid} ${chosen.index === 'compact-index' ? styles.compactIndexGrid : ''}`} style={getIndexGridStyle(pageProducts.length, chosen.index)}>
                 {pageProducts.map((product) => {
                   const face = product.media.find((media) => media.role === 'tile-face');
                   return (
-                    <figure className={styles.dynamicIndexItem} key={product.id}>
-                      <div className={styles.dynamicIndexSwatch}>
-                        {face ? <ProductImage id={face.id} alt={product.name} /> : <span>{product.name}</span>}
-                      </div>
-                      <figcaption>{product.name}</figcaption>
+                    <figure className={`${styles.dynamicIndexItem} ${chosen.index === 'compact-index' ? styles.compactIndexItem : ''}`} key={product.id}>
+                      <a className={styles.dynamicIndexLink} href={`#catalogue-product-${product.id}`}>
+                        <div className={styles.dynamicIndexSwatch}>
+                          {face ? <ProductImage id={face.id} alt={product.name} /> : <span>{product.name}</span>}
+                        </div>
+                        <figcaption>{product.name}</figcaption>
+                      </a>
                     </figure>
                   );
                 })}
@@ -560,7 +678,6 @@ export function CatalogueBuilder() {
                   ? [tileFaces[0], tileFaces[0]]
                   : [];
             const roomImages = product.media.filter((media) => media.role === 'preview');
-            const pageNumbers = productPageNumbers[product.id];
             const variant = product.variants?.[0];
             const collectionName = product.collection || product.availableCollection || '';
             const surfaceValue = product.surface || variant?.surface || product.availableSurface || '—';
@@ -577,7 +694,15 @@ export function CatalogueBuilder() {
             ].join('\n');
             return (
               <Fragment key={product.id}>
-                <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage}`} data-catalogue-page data-page-type="product">
+                {roomImages.map((room) => (
+                  <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
+                    <ProductImage id={room.id} alt={product.name} />
+                    <footer className={styles.roomCaption}>
+                      <strong>{product.name}</strong>
+                    </footer>
+                  </section>
+                ))}
+                <section id={`catalogue-product-${product.id}`} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage}`} data-catalogue-page data-page-type="product" data-design-layout={chosen.design}>
                   <div className={styles.tileHero}>
                     {tileFaces[0] ? <ProductImage id={tileFaces[0].id} alt={product.name} /> : <div className={styles.missingTile}>{product.name}</div>}
                     {logo && <img className={styles.flaisSeal} src="/catalogue-themes/flais-book/flais-seal.png" alt="Flais Granito" />}
@@ -592,10 +717,13 @@ export function CatalogueBuilder() {
                         <div className={styles.randomGrid}>
                           {randomFaces.map((face, index) => (
                             <figure key={`${face.id}-${index}`}>
-                              <ProductImage id={face.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 1}`} />
-                              <figcaption>{t('catalogueBuilder.faceLabel', { number: index + 1 })}</figcaption>
+                              <ProductImage id={face.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 2}`} />
                             </figure>
                           ))}
+                        </div>
+                        <div className={styles.randomFaceLegend}>
+                          <span>{t('catalogueBuilder.randomFaceCount', { count: String(tileFaces.length).padStart(2, '0') })}</span>
+                          <div className={styles.randomFaceSwatches} aria-hidden="true"><i /><i /><i /></div>
                         </div>
                       </div>
                     )}
@@ -618,7 +746,7 @@ export function CatalogueBuilder() {
                         {[
                           [t('catalogue.fields.surface'), surfaceValue],
                           [t('catalogue.fields.size'), sizeValue],
-                          [t('catalogue.fields.thickness'), thicknessValue],
+                          [t('catalogueBuilder.thicknessSpecLabel'), thicknessValue],
                         ].map(([label, value]) => (
                           <div key={label}>
                             <dt>{label}</dt>
@@ -631,44 +759,32 @@ export function CatalogueBuilder() {
                       <ArrowUpLeft size={14} strokeWidth={1.8} />
                       <span>{t('catalogueBuilder.returnToIndex')}</span>
                     </a>
-                    <span className={styles.pageNumber}>{pageNumbers?.tilePage}</span>
                   </div>
                 </section>
-                {roomImages.map((room, index) => (
-                  <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
-                    <ProductImage id={room.id} alt={`${product.name} ${t('catalogueBuilder.roomLabel')}`} />
-                    <footer className={styles.roomCaption}>
-                      <strong>{product.name}</strong>
-                      <span>{t('catalogueBuilder.roomLabel')} {String(index + 1).padStart(2, '0')}</span>
-                      <span className={styles.roomPageNumber}>{pageNumbers?.previewPages[index]}</span>
-                    </footer>
-                  </section>
-                ))}
               </Fragment>
             );
           })}
-          {includeTechnical &&
-            technicalPages.map((src, index) => index === technicalPages.length - 1 ? (
-              <section className={`${styles.cataloguePage} ${styles.portraitPage} ${styles.closingPage}`} data-catalogue-page key={src} aria-label="Catalogue contact page">
-                <div className={styles.closingFooter}>
-                  <div className={styles.closingContact}>
-                    <img src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
-                    <strong>Mfg By Keval Granito LLP</strong>
-                    <p>Mfg By Keval Granito LLP</p>
-                    <p>Survey No. 151/p1, Unchi Mandal, Halvad Highway,<br />Morbi, Gujarat 363642.</p>
-                    <p className={styles.closingLinks}>info@flaisgranito.com <span>|</span> www.flaisgranito.com</p>
-                  </div>
-                  <div className={styles.closingSlogan} aria-label="It's different">
-                    <span>It's</span>
-                    <strong>DIFFERENT</strong>
-                  </div>
+          {includeTechnical && technicalPages.map((src, index) => (
+            <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.technicalPage}`} data-catalogue-page key={src}>
+              <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.technicalPageNumber', { number: index + 1 })} />
+            </section>
+          ))}
+          {includeContact && (
+            <section className={`${styles.cataloguePage} ${styles.portraitPage} ${styles.closingPage}`} data-catalogue-page aria-label={t('catalogueBuilder.contactSection')}>
+              <div className={styles.closingFooter}>
+                <div className={styles.closingContact}>
+                  <img src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
+                  <strong>Mfg By Keval Granito LLP</strong>
+                  <p>Mfg By Keval Granito LLP</p>
+                  <p>Survey No. 151/p1, Unchi Mandal, Halvad Highway,<br />Morbi, Gujarat 363642.</p>
+                  <p className={styles.closingLinks}>info@flaisgranito.com <span>|</span> www.flaisgranito.com</p>
                 </div>
-              </section>
-            ) : (
-              <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.technicalPage}`} data-catalogue-page key={src}>
-                <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.technicalPageNumber', { number: index + 1 })} />
-              </section>
-            ))}
+                <div className={styles.closingSlogan} aria-label="It's different">
+                  <img src="/catalogue-themes/endless-2026/its-different-gradient.png" alt="It's different" />
+                </div>
+              </div>
+            </section>
+          )}
         </section>,
         printRoot,
       )}

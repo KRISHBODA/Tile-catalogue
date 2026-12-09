@@ -2034,14 +2034,6 @@ select:disabled { cursor: not-allowed; }
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
-  #catalogue-print-root [data-catalogue-page][data-page-type="product"] {
-    display: grid !important;
-    grid-template-columns: .92fr 1.08fr !important;
-    grid-template-rows: minmax(0, 1fr) !important;
-    align-items: stretch !important;
-    gap: 4% !important;
-    padding: 3.5% !important;
-  }
   #catalogue-print-root [data-catalogue-page][data-page-type="index"] {
     display: flex !important;
     flex-direction: column !important;

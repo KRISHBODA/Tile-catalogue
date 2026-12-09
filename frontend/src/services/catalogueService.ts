@@ -8,22 +8,58 @@ export interface CatalogueHistoryRecord {
  pdfSize:string|null;status:CataloguePdfStatus;config:Record<string,unknown>;
 }
 export type NewCatalogueHistory={name:string;assignedTo?:string;config:Record<string,unknown>};
-async function mediaResponse(id:string) {
+const mediaCacheName='tile-catalogue-media-v1';
+const maxDownloads=4;
+let activeDownloads=0;
+const downloadQueue:Array<()=>void>=[];
+const prefetched=new Map<'list'|'options',{at:number;request:Promise<unknown>}>();
+const prefetchLifetimeMs=15000;
+const mediaCache=()=>typeof window!=='undefined'&&'caches' in window&&window.isSecureContext?caches.open(mediaCacheName).catch(()=>null):Promise.resolve(null);
+const mediaCacheKey=(id:string)=>new URL('/__media-cache/'+encodeURIComponent(id),window.location.origin).toString();
+// Keeps full-size image downloads from crowding out the API calls the page needs.
+async function limited<T>(task:()=>Promise<T>):Promise<T> {
+ if(activeDownloads>=maxDownloads)await new Promise<void>(resolve=>downloadQueue.push(resolve));
+ activeDownloads++;
+ try{return await task();}finally{activeDownloads--;downloadQueue.shift()?.();}
+}
+async function downloadMedia(id:string) {
  const path=base+'/media/'+encodeURIComponent(id);
  const info=await apiClient.get<{size:number;chunkSize:number}>(path+'/info');
  const parts:Blob[]=[];
  for(let index=0;index<Math.ceil(info.size/info.chunkSize);index++)parts.push(await apiClient.request<Blob>(path+'/parts/'+index,{method:'GET',responseType:'blob',timeoutMs:60000}));
  return new Blob(parts,{type:parts[0]?.type||'application/octet-stream'});
 }
+// Uploaded media never changes under the same id, so a stored copy can be reused on every visit.
+async function mediaResponse(id:string) {
+ const cache=await mediaCache();
+ const stored=await cache?.match(mediaCacheKey(id)).catch(()=>undefined);
+ if(stored)return stored.blob();
+ const blob=await limited(()=>downloadMedia(id));
+ void cache?.put(mediaCacheKey(id),new Response(blob,{headers:{'Content-Type':blob.type}})).catch(()=>undefined);
+ return blob;
+}
+function takePrefetched<T>(key:'list'|'options',load:()=>Promise<T>):Promise<T> {
+ const entry=prefetched.get(key);
+ return entry&&Date.now()-entry.at<prefetchLifetimeMs?entry.request as Promise<T>:load();
+}
+function prefetch(key:'list'|'options',load:()=>Promise<unknown>) {
+ const request=load();
+ prefetched.set(key,{at:Date.now(),request});
+ request.catch(()=>{if(prefetched.get(key)?.request===request)prefetched.delete(key);});
+}
+const loadList=()=>apiClient.get<CatalogueDesign[]>(base);
+const loadOptions=()=>apiClient.get<CatalogueOption[]>(base+'/options');
 export const catalogueService={
- list:()=>apiClient.get<CatalogueDesign[]>(base),
- save:(designs:Partial<CatalogueDesign>[])=>apiClient.post<CatalogueDesign[]>(base,{designs}),
+ list:()=>takePrefetched('list',loadList),
+ // Starts the first page's data while the sign-in check is still running.
+ warm() { prefetch('list',loadList);prefetch('options',loadOptions); },
+ save:(designs:Partial<CatalogueDesign>[])=>{prefetched.clear();return apiClient.post<CatalogueDesign[]>(base,{designs});},
  history:()=>apiClient.get<CatalogueHistoryRecord[]>(base+'/history'),
  createHistory:(entry:NewCatalogueHistory)=>apiClient.post<CatalogueHistoryRecord>(base+'/history',entry),
  updateHistoryStatus:(id:string,status:Exclude<CataloguePdfStatus,'GENERATING'>)=>apiClient.put<CatalogueHistoryRecord>(base+'/history/'+encodeURIComponent(id)+'/status',{status}),
  deleteHistory:(id:string)=>apiClient.delete<{deleted:boolean}>(base+'/history/'+encodeURIComponent(id)),
- options:()=>apiClient.get<CatalogueOption[]>(base+'/options'),
- option:(option:Partial<CatalogueOption>,remove=false)=>apiClient.post<CatalogueOption[]>(base+'/options',{option,remove}),
+ options:()=>takePrefetched('options',loadOptions),
+ option:(option:Partial<CatalogueOption>,remove=false)=>{prefetched.clear();return apiClient.post<CatalogueOption[]>(base+'/options',{option,remove});},
  async upload(file:File) {
    const chunkSize=3*1024*1024, upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
    for(let index=0;index<count;index++)await apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:60000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)});
@@ -31,6 +67,7 @@ export const catalogueService={
    return result.id;
  },
  blob:mediaResponse,
+ async clearCache() { prefetched.clear();catalogueService.clearMedia();if(typeof window!=='undefined'&&'caches' in window)await caches.delete(mediaCacheName).catch(()=>false); },
  url(id:string) { if(!blobs.has(id)) blobs.set(id,mediaResponse(id).then(blob=>URL.createObjectURL(blob)).catch(e=>{blobs.delete(id);throw e;}));return blobs.get(id)!; },
  clearMedia() { blobs.forEach(p=>void p.then(URL.revokeObjectURL).catch(()=>{}));blobs.clear(); },
 };

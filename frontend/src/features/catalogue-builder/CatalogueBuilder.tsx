@@ -1,15 +1,16 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ArrowDownToLine, ArrowUpLeft, Eye, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownToLine, Eye, Pointer, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { catalogueService } from '@/services/catalogueService';
 import { useTranslation } from '@/context';
-import type { CatalogueDesign } from '@/features/catalogue';
+import type { CatalogueDesign, CatalogueMedia } from '@/features/catalogue';
 import styles from './builder.module.css';
+import { chooseSaveTarget, createCataloguePdf, pdfFileName, type PdfSaveTarget } from './utils/cataloguePdf';
 
 type Section = 'story' | 'index' | 'subIndex' | 'design' | 'divider' | 'technical' | 'contact';
 type ProductFacet = 'collection' | 'surface' | 'size' | 'body';
@@ -25,9 +26,6 @@ const allFacetLabels: Record<ProductFacet, string> = {
 const openingPages = Array.from({ length: 10 }, (_, index) =>
   `/catalogue-themes/endless-2026/opening-${String(index + 1).padStart(2, '0')}.jpg`,
 );
-const marvelStoryPages = Array.from({ length: 7 }, (_, index) =>
-  `/catalogue-themes/flais-book/intro-${String(index + 1).padStart(2, '0')}.jpg`,
-);
 const technicalPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.jpg`,
 );
@@ -40,25 +38,15 @@ const storyTemplates = [
     count: openingPages.length,
     pages: openingPages,
   },
-  {
-    id: 'marvel-v17',
-    src: marvelStoryPages[0],
-    label: 'marvelStoryName',
-    count: marvelStoryPages.length,
-    pages: marvelStoryPages,
-  },
 ];
 
 const indexTemplates = [
+  { id: 'tile-index', label: 'tileIndexName' },
   { id: 'round-index', label: 'roundIndexName' },
-  { id: 'square-index', label: 'squareIndexName' },
-  { id: 'compact-index', label: 'compactIndexName' },
 ];
 
 const designTemplates = [
   { id: 'balanced-design', label: 'balancedDesignName' },
-  { id: 'hero-focus-design', label: 'heroFocusDesignName' },
-  { id: 'details-focus-design', label: 'detailsFocusDesignName' },
 ];
 
 const layouts: Record<Section, string[]> = {
@@ -82,11 +70,19 @@ const sectionKeys: Record<Section, string> = {
 };
 
 const indexPageCapacity = 42;
+// The tile-grid index (Flais Marvel V17 reference) fits 8 columns × 2 rows per page.
+const tileIndexPageCapacity = 16;
 
-function getIndexGridStyle(productCount: number, layout: string) {
-  const columns = Math.min(layout === 'compact-index' ? 3 : 7, productCount);
+// "ASH FORD BEIGE-EN" -> ["ASH FORD", "BEIGE-EN"]: the last word goes on the second line, as in the reference.
+function splitIndexName(name: string): [string, string] | [string] {
+  const at = name.trim().lastIndexOf(' ');
+  return at > 0 ? [name.slice(0, at), name.slice(at + 1)] : [name];
+}
+
+function getIndexGridStyle(productCount: number) {
+  const columns = Math.min(7, productCount);
   const rows = Math.ceil(productCount / columns);
-  const swatchSize = layout === 'compact-index' ? 12 : Math.min(24, Math.max(16, 120 / rows - 4));
+  const swatchSize = Math.min(24, Math.max(16, 120 / rows - 4));
 
   return {
     gridTemplateColumns: `repeat(${columns}, minmax(0, 34mm))`,
@@ -120,13 +116,15 @@ export function CatalogueBuilder() {
   const [preview, setPreview] = useState(false);
   const [viewerOnly, setViewerOnly] = useState(false);
   const [printPending, setPrintPending] = useState(false);
+  const [pdfStatus, setPdfStatus] = useState('');
+  const saveTarget = useRef<PdfSaveTarget | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
   const [chosen, setChosen] = useState<Record<Section, string>>({
     story: 'endless-2026',
-    index: 'round-index',
+    index: 'tile-index',
     subIndex: '',
     design: 'balanced-design',
     divider: '',
@@ -178,9 +176,10 @@ export function CatalogueBuilder() {
         setChosen((current) => ({
           ...current,
           ...saved.chosen,
-          story: saved.chosen?.story ?? current.story,
-          index: saved.chosen?.index || current.index,
-          design: saved.chosen?.design || current.design,
+          // Drafts saved before templates were removed may name one that no longer exists: fall back to the default.
+          story: saved.chosen?.story === '' || layouts.story.includes(saved.chosen?.story) ? saved.chosen.story : current.story,
+          index: layouts.index.includes(saved.chosen?.index) ? saved.chosen.index : current.index,
+          design: layouts.design.includes(saved.chosen?.design) ? saved.chosen.design : current.design,
           technical: saved.chosen?.technical ?? current.technical,
           contact: saved.chosen?.contact ?? current.contact,
         }));
@@ -248,10 +247,12 @@ export function CatalogueBuilder() {
   const selectedProducts = products.filter((product) => selected.includes(product.id));
   const activeStory = storyTemplates.find((template) => template.id === chosen.story);
   const activeStoryPages = activeStory?.pages ?? [];
-  const indexPageCount = includeIndex ? Math.ceil(selectedProducts.length / indexPageCapacity) : 0;
+  const isTileIndex = chosen.index === 'tile-index';
+  const perIndexPage = isTileIndex ? tileIndexPageCapacity : indexPageCapacity;
+  const indexPageCount = includeIndex ? Math.ceil(selectedProducts.length / perIndexPage) : 0;
   const indexPages = Array.from({ length: indexPageCount }, (_, index) => ({
     page: index,
-    products: selectedProducts.slice(index * indexPageCapacity, (index + 1) * indexPageCapacity),
+    products: selectedProducts.slice(index * perIndexPage, (index + 1) * perIndexPage),
   }));
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
@@ -308,6 +309,20 @@ export function CatalogueBuilder() {
     setPreview(true);
   };
 
+  const downloadPdf = async () => {
+    if (printPending) return;
+    setPdfStatus('');
+    try {
+      const target = await chooseSaveTarget(pdfFileName(name || t('catalogueBuilder.untitledCatalogue')));
+      if (!target) return;
+      saveTarget.current = target;
+      setPdfStatus(t('catalogueBuilder.pdfPreparing'));
+      setPrintPending(true);
+    } catch {
+      setPdfStatus(t('catalogueBuilder.pdfFailed'));
+    }
+  };
+
   useEffect(() => {
     if (!preview || !printPending) return;
     let cancelled = false;
@@ -342,15 +357,31 @@ export function CatalogueBuilder() {
         // Let the browser lay out the fully decoded pages before opening print preview.
         await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
         if (cancelled) return;
-        setPrintPending(false);
-        window.print();
+        const target = saveTarget.current;
+        const pages = Array.from(printRoot.querySelectorAll<HTMLElement>('[data-catalogue-page]'));
+        try {
+          if (!target || !pages.length) throw new Error('missing pages');
+          const title = name.trim() || t('catalogueBuilder.untitledCatalogue');
+          const pdf = await createCataloguePdf(pages, title, (done, total) => {
+            if (!cancelled) setPdfStatus(t('catalogueBuilder.pdfProgress', { done, total }));
+          });
+          if (cancelled) return;
+          setPdfStatus(t('catalogueBuilder.pdfSaving'));
+          await target.write(pdf);
+          if (!cancelled) setPdfStatus(t('catalogueBuilder.pdfSaved'));
+        } catch {
+          if (!cancelled) setPdfStatus(t('catalogueBuilder.pdfFailed'));
+        } finally {
+          saveTarget.current = null;
+          if (!cancelled) setPrintPending(false);
+        }
       }
     };
     void prepare();
     return () => {
       cancelled = true;
     };
-  }, [preview, printPending]);
+  }, [preview, printPending, printRoot, name, t]);
 
   const renderLayoutCard = (section: Section, layout: string) => {
     const isStory = section === 'story';
@@ -400,7 +431,7 @@ export function CatalogueBuilder() {
         }}
       >
         {isIndex ? (
-          <div className={`${styles.indexTemplateThumb} ${styles.templateThumb} ${layout === 'square-index' ? styles.squareIndexThumb : ''} ${layout === 'compact-index' ? styles.compactIndexThumb : ''}`} aria-hidden="true">
+          <div className={`${styles.indexTemplateThumb} ${styles.templateThumb} ${layout === 'tile-index' ? styles.tileIndexThumb : ''}`} aria-hidden="true">
             <span />
             <span />
             <span />
@@ -411,7 +442,7 @@ export function CatalogueBuilder() {
             <span />
           </div>
         ) : isDesign ? (
-          <div className={`${styles.designTemplateThumb} ${layout === 'hero-focus-design' ? styles.heroFocusThumb : ''} ${layout === 'details-focus-design' ? styles.detailsFocusThumb : ''}`} aria-hidden="true">
+          <div className={styles.designTemplateThumb} aria-hidden="true">
             <i /><i /><i /><i />
           </div>
         ) : (
@@ -621,8 +652,8 @@ export function CatalogueBuilder() {
         <section className={`${styles.previewSheet} ${viewerOnly ? styles.viewerOnly : ''}`} data-print-sheet data-viewer-only={viewerOnly ? '' : undefined} data-quality={quality.toLowerCase()}>
           <header className={styles.previewToolbar} data-print-toolbar aria-label={t('catalogueBuilder.previewControls')}>
             <div className={styles.previewToolbarActions}>
-              <span className={styles.previewPrintHint}>Print settings: All pages · 1 per sheet · Default paper · 100% scale</span>
-              <button className={styles.previewDownload} onClick={() => setPrintPending(true)} disabled={printPending || loading} aria-label={t('catalogueBuilder.downloadPdf')} title={t('catalogueBuilder.downloadPdf')}>
+              {pdfStatus && <span className={styles.previewPrintHint} role="status">{pdfStatus}</span>}
+              <button className={styles.previewDownload} onClick={() => void downloadPdf()} disabled={printPending || loading} aria-label={t('catalogueBuilder.downloadPdf')} title={t('catalogueBuilder.downloadPdf')}>
                 <ArrowDownToLine size={18} />
               </button>
               <button onClick={() => {
@@ -642,19 +673,52 @@ export function CatalogueBuilder() {
               <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.storyPageNumber', { number: index + 1 })} />
             </section>
           ))}
-          {indexPages.map(({ page, products: pageProducts }) => (
+          {isTileIndex && indexPages.map(({ page, products: pageProducts }) => {
+            const collections = [...new Set(pageProducts.map((product) => product.collection.trim()).filter(Boolean))];
+            const singleCollection = collections.length === 1 ? collections[0] : '';
+            return (
+              <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.tileIndexPage}`} data-catalogue-page data-page-type="index" data-index-layout={chosen.index} key={`index-${page}`}>
+                <div className={styles.tileIndexTitle}>
+                  <strong>{singleCollection || name || t('catalogueBuilder.indexTitle')}</strong>
+                  {singleCollection && <span>{t('catalogueBuilder.collectionLabel')}</span>}
+                </div>
+                <img className={styles.tileIndexLogo} src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
+                <div className={styles.tileIndexGrid}>
+                  {pageProducts.map((product) => {
+                    const face = product.media.find((media) => media.role === 'tile-face');
+                    return (
+                      <a className={styles.tileIndexItem} href={`#catalogue-product-${product.id}`} key={product.id}>
+                        <span className={styles.tileIndexSwatch}>
+                          {face ? <ProductImage id={face.id} alt={product.name} /> : null}
+                        </span>
+                        <span className={styles.tileIndexName}>
+                          {splitIndexName(product.name).map((line) => <span key={line}>{line}</span>)}
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+                <div className={styles.tileIndexTap}>
+                  <Pointer className={styles.tileIndexTapIcon} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t('catalogueBuilder.tapToExplore')}</span>
+                </div>
+                <p className={styles.tileIndexHelp}>{t('catalogueBuilder.indexHelp')}</p>
+                <p className={styles.tileIndexWebsite}>{t('catalogueBuilder.website')}</p>
+              </section>
+            );
+          })}
+          {!isTileIndex && indexPages.map(({ page, products: pageProducts }) => (
             <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} data-catalogue-page data-page-type="index" data-index-layout={chosen.index} key={`index-${page}`}>
               <header className={styles.dynamicIndexHeading}>
                 <div>
                   <strong>{name || t('catalogueBuilder.indexTitle')}</strong>
-                  <span>{t('catalogueBuilder.indexKicker')}</span>
                 </div>
               </header>
-              <div className={`${styles.dynamicIndexGrid} ${chosen.index === 'compact-index' ? styles.compactIndexGrid : ''}`} style={getIndexGridStyle(pageProducts.length, chosen.index)}>
+              <div className={styles.dynamicIndexGrid} style={getIndexGridStyle(pageProducts.length)}>
                 {pageProducts.map((product) => {
                   const face = product.media.find((media) => media.role === 'tile-face');
                   return (
-                    <figure className={`${styles.dynamicIndexItem} ${chosen.index === 'compact-index' ? styles.compactIndexItem : ''}`} key={product.id}>
+                    <figure className={styles.dynamicIndexItem} key={product.id}>
                       <a className={styles.dynamicIndexLink} href={`#catalogue-product-${product.id}`}>
                         <div className={styles.dynamicIndexSwatch}>
                           {face ? <ProductImage id={face.id} alt={product.name} /> : <span>{product.name}</span>}
@@ -670,13 +734,13 @@ export function CatalogueBuilder() {
           ))}
           {selectedProducts.map((product) => {
             const tileFaces = product.media.filter((media) => media.role === 'tile-face');
-            const randomFaces = tileFaces.length >= 3
-              ? tileFaces.slice(1, 3)
-              : tileFaces.length === 2
-                ? [tileFaces[1], tileFaces[1]]
-                : tileFaces.length === 1
-                  ? [tileFaces[0], tileFaces[0]]
-                  : [];
+            // The reference layout always shows two portrait face tiles. Use the real extra faces (2 and 3);
+            // when a design has fewer, fill the empty slot with a different crop of face 1 (top-left / bottom-right),
+            // so no tile is an exact copy of the main image.
+            const randomSlots: { media: CatalogueMedia; crop?: 'a' | 'b' }[] = tileFaces[0] ? [
+              tileFaces[1] ? { media: tileFaces[1] } : { media: tileFaces[0], crop: 'a' },
+              tileFaces[2] ? { media: tileFaces[2] } : { media: tileFaces[0], crop: 'b' },
+            ] : [];
             const roomImages = product.media.filter((media) => media.role === 'preview');
             const variant = product.variants?.[0];
             const collectionName = product.collection || product.availableCollection || '';
@@ -684,6 +748,10 @@ export function CatalogueBuilder() {
             const sizeValue = product.size || variant?.size || product.availableSize || '—';
             const thickness = product.thickness || variant?.thickness || product.availableThickness;
             const thicknessValue = thickness ? `${thickness}${/mm/i.test(thickness) ? '' : ' mm'}` : '—';
+            // Spec values in the catalogue style: "1200x1800MM" and "09 MM".
+            const sizeSpec = sizeValue === '—' ? sizeValue : `${sizeValue.replace(/\s+/g, '').replace(/[×X]/g, 'x').replace(/mm$/i, '')}MM`;
+            const thicknessNumber = thickness?.replace(/\s*mm$/i, '').trim();
+            const thicknessSpec = thicknessNumber ? `${/^\d$/.test(thicknessNumber) ? `0${thicknessNumber}` : thicknessNumber} MM` : '—';
             const virtualUrl = product.url360?.trim() || '';
             const qrValue = virtualUrl || [
               `Product: ${product.name}`,
@@ -707,58 +775,60 @@ export function CatalogueBuilder() {
                     {tileFaces[0] ? <ProductImage id={tileFaces[0].id} alt={product.name} /> : <div className={styles.missingTile}>{product.name}</div>}
                     {logo && <img className={styles.flaisSeal} src="/catalogue-themes/flais-book/flais-seal.png" alt="Flais Granito" />}
                   </div>
-                  <div className={`${styles.productDetails} ${randomFaces.length === 0 ? styles.productDetailsCompact : ''}`}>
+                  <div className={styles.productDetails}>
+                    <a className={styles.returnToIndex} href="#catalogue-index" aria-label={t('catalogueBuilder.returnToIndex')}>
+                      <Pointer className={styles.returnToIndexIcon} strokeWidth={1.5} aria-hidden="true" />
+                      <span className={styles.returnToIndexText}>
+                        <span>{t('catalogueBuilder.returnToLabel')}</span>
+                        <strong>{t('catalogueBuilder.indexLabel')}</strong>
+                      </span>
+                    </a>
                     <div className={styles.collectionMark}>
-                      <strong>{(collectionName || surfaceValue).toUpperCase()}</strong>
+                      <strong>{collectionName || surfaceValue}</strong>
                       <span>{t('catalogueBuilder.collectionLabel')}</span>
                     </div>
-                    {randomFaces.length > 0 && (
-                      <div className={styles.randomBlock}>
-                        <div className={styles.randomGrid}>
-                          {randomFaces.map((face, index) => (
-                            <figure key={`${face.id}-${index}`}>
-                              <ProductImage id={face.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 2}`} />
-                            </figure>
-                          ))}
-                        </div>
-                        <div className={styles.randomFaceLegend}>
-                          <span>{t('catalogueBuilder.randomFaceCount', { count: String(tileFaces.length).padStart(2, '0') })}</span>
-                          <div className={styles.randomFaceSwatches} aria-hidden="true"><i /><i /><i /></div>
-                        </div>
+                    {randomSlots.length > 0 && (
+                      <div className={styles.randomGrid}>
+                        {randomSlots.map((slot, index) => (
+                          <figure key={`${slot.media.id}-${index}`} data-crop={slot.crop}>
+                            <ProductImage id={slot.media.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 2}`} />
+                          </figure>
+                        ))}
                       </div>
                     )}
                     <div className={styles.productIdentity}>
                       <h2>{product.name}</h2>
                       {product.extraName && <p>{product.extraName}</p>}
                     </div>
-                    <div className={styles.productBottom}>
-                      <div className={styles.qrCallout}>
-                        <QRCodeSVG
-                          value={qrValue}
-                          size={144}
-                          level="M"
-                          marginSize={4}
-                          title={virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}
-                        />
-                        <span>{virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}</span>
+                    {randomSlots.length > 0 && (
+                      <div className={styles.randomFaceLegend}>
+                        <span>{t('catalogueBuilder.randomFaceCount', { count: String(tileFaces.length).padStart(2, '0') })}</span>
+                        <div className={styles.randomFaceSwatches} aria-hidden="true"><i /><i /><i /></div>
                       </div>
-                      <dl className={styles.productSpecs}>
-                        {[
-                          [t('catalogue.fields.surface'), surfaceValue],
-                          [t('catalogue.fields.size'), sizeValue],
-                          [t('catalogueBuilder.thicknessSpecLabel'), thicknessValue],
-                        ].map(([label, value]) => (
-                          <div key={label}>
-                            <dt>{label}</dt>
-                            <dd>{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
+                    )}
+                    <div className={styles.qrCallout}>
+                      <QRCodeSVG
+                        value={qrValue}
+                        size={144}
+                        level="M"
+                        marginSize={0}
+                        title={virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}
+                      />
+                      <span>{virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}</span>
                     </div>
-                    <a className={styles.returnToIndex} href="#catalogue-index">
-                      <ArrowUpLeft size={14} strokeWidth={1.8} />
-                      <span>{t('catalogueBuilder.returnToIndex')}</span>
-                    </a>
+                    <dl className={styles.productSpecs}>
+                      {[
+                        // Values are cased here, not with CSS, so the size keeps its lowercase "x" (1200x1800MM).
+                        [t('catalogue.fields.surface'), surfaceValue.toUpperCase()],
+                        [t('catalogue.fields.size'), sizeSpec],
+                        [t('catalogueBuilder.thicknessSpecLabel'), thicknessSpec],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                 </section>
               </Fragment>

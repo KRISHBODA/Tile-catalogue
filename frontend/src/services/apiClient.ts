@@ -35,6 +35,7 @@ class ApiClient {
   private refreshToken: string | null = null;
   private isRefreshing: boolean = false;
   private refreshSubscribers: Array<(token: string) => void> = [];
+  private readonly pendingGets = new Map<string, Promise<unknown>>();
 
   constructor(baseUrl: string = API_CONFIG.BASE_URL) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
@@ -248,8 +249,14 @@ class ApiClient {
     }
   }
 
+  // Identical GET requests that are already on the way share one network call.
   public get<T>(endpoint: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
-    return this.request<T>(endpoint, { method: "GET", params });
+    const key = `${this.getAccessToken() ?? ""} ${this.buildUrl(endpoint, params)}`;
+    const pending = this.pendingGets.get(key);
+    if (pending) return pending as Promise<T>;
+    const request = this.request<T>(endpoint, { method: "GET", params }).finally(() => this.pendingGets.delete(key));
+    this.pendingGets.set(key, request);
+    return request;
   }
 
   public post<T>(endpoint: string, body?: unknown): Promise<T> {

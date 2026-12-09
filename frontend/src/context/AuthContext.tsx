@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { authService, AuthUser, LoginPayload } from "@/services";
+import { catalogueService } from "@/services/catalogueService";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -21,6 +22,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const initializeAuth = async () => {
       try {
         if (authService.isAuthenticated()) {
+          catalogueService.warm();
           const profile = await authService.getProfile();
           setUser(profile);
         }
@@ -42,6 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     await authService.logout();
+    await catalogueService.clearCache();
     setUser(null);
   };
 

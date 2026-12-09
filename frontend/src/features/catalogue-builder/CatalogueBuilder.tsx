@@ -8,6 +8,7 @@ import { ArrowDownToLine, Eye, Pointer, LayoutTemplate, Plus, Printer, Save, Sea
 import { QRCodeSVG } from 'qrcode.react';
 import { catalogueService } from '@/services/catalogueService';
 import { useTranslation } from '@/context';
+import { setPdfBasket, usePdfBasket } from '@/features/catalogue';
 import type { CatalogueDesign, CatalogueMedia } from '@/features/catalogue';
 import styles from './builder.module.css';
 import { chooseSaveTarget, createCataloguePdf, pdfFileName, type PdfSaveTarget } from './utils/cataloguePdf';
@@ -96,7 +97,14 @@ export function CatalogueBuilder() {
   const router = useRouter();
   const { t } = useTranslation();
   const [products, setProducts] = useState<CatalogueDesign[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const basket = usePdfBasket();
+  // A History preview shows that catalogue's own designs; otherwise the builder works on the PDF basket from the Product list.
+  const [previewSelected, setPreviewSelected] = useState<string[] | null>(null);
+  const selected = previewSelected ?? basket.ids;
+  const setSelected = (next: string[] | ((current: string[]) => string[])) => {
+    if (previewSelected) setPreviewSelected((current) => (typeof next === 'function' ? next(current ?? []) : next));
+    else setPdfBasket(next);
+  };
   const [query, setQuery] = useState('');
   const [productFilters, setProductFilters] = useState<Record<ProductFacet, string>>({
     collection: '',
@@ -172,7 +180,10 @@ export function CatalogueBuilder() {
       if (saved) {
         setName(saved.name || '');
         setRemarks(saved.remarks || '');
-        setSelected(saved.selected || []);
+        const savedSelected: string[] = Array.isArray(saved.selected) ? saved.selected : [];
+        if (new URLSearchParams(window.location.search).get('preview') === '1') setPreviewSelected(savedSelected);
+        // Drafts from before the basket existed: bring their designs in only when the basket is empty.
+        else if (savedSelected.length) setPdfBasket((current) => (current.length ? current : savedSelected));
         setChosen((current) => ({
           ...current,
           ...saved.chosen,

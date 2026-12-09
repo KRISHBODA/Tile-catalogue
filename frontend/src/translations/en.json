@@ -35,7 +35,9 @@
   "nav": {
     "productManager": "Product Manager",
     "catalogueBuilder": "Catalogue Builder",
-    "catalogueHistory": "Catalogue History"
+    "catalogueHistory": "Catalogue History",
+    "createPdf": "Create PDF",
+    "pdfBasketCount": "{count} designs ready for the PDF"
   },
   "products": {
     "title": "All products",
@@ -339,6 +341,7 @@
     "replacePreview": "Replace preview",
     "removePreview": "Remove preview",
     "mediaMissing": "Image file is unavailable.",
-    "mediaSignIn": "Session expired. Please sign in again."
+    "mediaSignIn": "Session expired. Please sign in again.",
+    "createPdf": "Create PDF ({count})"
   }
 }

@@ -10,8 +10,11 @@ import {
   Layers,
   LogOut,
   Menu,
+  FileText,
 } from "lucide-react";
 import { useAuth, useTranslation } from "@/context";
+import { usePdfBasket } from "@/features/catalogue";
+import { APP_ROUTES } from "@/constants/routes.constants";
 import styles from "./Sidebar.module.css";
 
 export interface SidebarProps {
@@ -30,6 +33,9 @@ export function Sidebar({
   const path = usePathname();
   const { t } = useTranslation();
   const { user, logout } = useAuth();
+  const basket = usePdfBasket();
+  const basketCount = basket.ids.length;
+  const basketLabel = t("nav.pdfBasketCount", { count: basketCount });
 
   const navItems = [
     {
@@ -152,6 +158,19 @@ export function Sidebar({
 
         {/* Footer: User Profile + Bottom Left Sign Out Button */}
         <div className={styles.footer}>
+          {/* Designs ticked in the Product list wait here until the catalogue is built. */}
+          <Link
+            href={APP_ROUTES.CATALOGUES.BUILDER}
+            onClick={onCloseMobile}
+            className={`${styles.createPdfButton} ${basketCount ? styles.createPdfReady : ""}`}
+            aria-label={`${t("nav.createPdf")} · ${basketLabel}`}
+            title={basketLabel}
+          >
+            <FileText size={16} />
+            {!isCollapsed && <span className={styles.createPdfText}>{t("nav.createPdf")}</span>}
+            {basketCount > 0 && <span className={styles.createPdfCount}>{basketCount}</span>}
+          </Link>
+
           <div className={styles.userCard}>
             <div className={styles.avatar}>
               <span>{userInitials}</span>

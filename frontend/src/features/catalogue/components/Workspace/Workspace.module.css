@@ -125,3 +125,4 @@
 
 .mediaError { display: flex; width: 100%; min-height: 80px; align-items: center; justify-content: center; padding: 10px; white-space: normal; overflow-wrap: anywhere; text-align: center; color: #444; background: #f4f4f4; font-size: 13px; line-height: 1.4; }
 .optionForm{display:grid;gap:8px;margin-top:10px;padding:12px;border:1px solid #111;border-radius:10px;background:#fff}.optionForm h3{all:unset;font-size:14px;font-weight:600}.optionForm input{width:100%}.optionFormActions{display:flex;gap:6px}.optionFormActions button{flex:1;padding:8px 10px}.optionForm .subtle{margin:0;font-size:12px;line-height:1.4}
+.createPdf{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #111;border-radius:6px;background:#111;color:#fff;text-decoration:none;font-weight:500}.createPdf:hover{background:#333;border-color:#333}.createPdf:focus-visible{outline:2px solid #111;outline-offset:3px}

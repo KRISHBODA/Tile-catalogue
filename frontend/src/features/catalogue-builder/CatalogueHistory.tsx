@@ -1,5 +1,6 @@
 'use client';
 
+import { setPdfBasket } from '@/features/catalogue';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDownToLine, Copy, Eye, FilePlus2, Pencil, Search, Trash2 } from 'lucide-react';
@@ -36,6 +37,9 @@ export function CatalogueHistory() {
 
   const openBuilder = (entry: CatalogueHistoryRecord, duplicate = false) => {
     try {
+      // Editing or duplicating a catalogue starts from its own designs.
+      const designs = entry.config.selected;
+      if (Array.isArray(designs)) setPdfBasket(designs.filter((id): id is string => typeof id === 'string'));
       localStorage.setItem(BUILDER_KEY, JSON.stringify({
         ...entry.config,
         name: duplicate ? `${entry.name} copy` : entry.name,

@@ -1,0 +1,13 @@
+.dialog{margin:auto;width:min(420px,calc(100vw - 32px));padding:24px;border:1px solid #ddd;border-radius:12px;background:#fff;color:#171717;box-shadow:0 16px 48px #0003}
+.dialog::backdrop{background:#0008}
+.dialog h2{margin:0 0 8px;font-size:18px;font-weight:600}
+.dialog p{margin:0;color:#555;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
+.dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.dialog button{font:inherit;min-height:40px;padding:8px 16px;border:1px solid #ccc;border-radius:7px;background:#fff;color:inherit;cursor:pointer}
+.dialog button:hover:not(:disabled){background:#f0f0f0;border-color:#999}
+.dialog button:focus-visible{outline:2px solid #111;outline-offset:2px}
+.dialog button:disabled{opacity:.6;cursor:not-allowed}
+.dialog .danger{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.dialog .danger:hover:not(:disabled){background:#991b1b;border-color:#991b1b}
+.dialog .primary{background:#111;border-color:#111;color:#fff}
+.dialog .primary:hover:not(:disabled){background:#333;border-color:#333}

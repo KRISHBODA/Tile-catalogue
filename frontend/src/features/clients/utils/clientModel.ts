@@ -35,8 +35,8 @@ export type ClientErrors = Partial<Record<ClientField, string>>;
 export function validateClient(draft: ClientDraft, others: Client[]): ClientErrors {
   const errors: ClientErrors = {};
   const name = draft.name.trim();
-  if (!name) errors.name = 'nameRequired';
-  else if (others.some((client) => client.id !== draft.id && client.name.trim().toLowerCase() === name.toLowerCase())) errors.name = 'nameExists';
+  // Every field is optional. A name is only checked for duplicates when one is typed.
+  if (name && others.some((client) => client.id !== draft.id && client.name.trim().toLowerCase() === name.toLowerCase())) errors.name = 'nameExists';
   if (draft.website.trim() && !websitePattern.test(draft.website.trim())) errors.website = 'websiteInvalid';
   if (draft.phone.trim() && !phonePattern.test(draft.phone.trim())) errors.phone = 'phoneInvalid';
   if (draft.phone2.trim() && !phonePattern.test(draft.phone2.trim())) errors.phone2 = 'phoneInvalid';
@@ -51,5 +51,9 @@ export function cleanClient(draft: ClientDraft): ClientDraft {
   const trimmed = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])) as ClientDraft;
   return { ...trimmed, gst: trimmed.gst.toUpperCase(), cin: trimmed.cin.toUpperCase() };
 }
+
+/** True when nothing but the default country codes has been filled in. */
+export const isEmptyClient = (draft: ClientDraft) =>
+  Object.entries(draft).every(([key, value]) => key === 'id' || key === 'phoneCode' || key === 'phoneCode2' || !String(value ?? '').trim());
 
 export const clientMobile = (client: Client) => (client.phone ? `${client.phoneCode} ${client.phone}` : '');

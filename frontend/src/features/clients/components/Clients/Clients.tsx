@@ -2,6 +2,7 @@
 import { useMemo, useRef, useEffect, useState } from 'react';
 import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useTranslation } from '@/context';
+import { ConfirmDialog } from '@/components/common';
 import { clientService } from '@/services/clientService';
 import type { Client } from '../../types';
 import { useClients } from '../../hooks/useClients';
@@ -17,6 +18,7 @@ export function Clients() {
   const [selection, setSelection] = useState<string[]>([]);
   const [editor, setEditor] = useState<Client | null | undefined>(undefined);
   const [notice, setNotice] = useState('');
+  const [deleting, setDeleting] = useState<Client[] | null>(null);
   const allRef = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => {
@@ -31,9 +33,7 @@ export function Clients() {
   }, [selected.length, visible.length]);
 
   const remove = async (targets: Client[]) => {
-    if (!targets.length) return;
-    const message = targets.length === 1 ? t('clients.deleteOne', { name: targets[0].name }) : t('clients.deleteMany', { count: targets.length });
-    if (!window.confirm(message)) return;
+    setDeleting(null);
     await clientService.remove(targets.map((client) => client.id));
     setSelection((current) => current.filter((id) => !targets.some((client) => client.id === id)));
     setNotice(t('clients.deleted', { count: targets.length }));
@@ -56,7 +56,7 @@ export function Clients() {
         {selected.length > 0 && (
           <>
             <strong>{t('clients.selectedCount', { count: selected.length })}</strong>
-            <button onClick={() => void remove(selected)}><Trash2 size={16} />{t('common.delete')}</button>
+            <button onClick={() => setDeleting(selected)}><Trash2 size={16} />{t('common.delete')}</button>
             <button onClick={() => setSelection([])}>{t('common.clear')}</button>
           </>
         )}
@@ -91,7 +91,7 @@ export function Clients() {
                   <td>{client.email || '—'}</td>
                   <td className={styles.rowActions}>
                     <button aria-label={t('clients.editClient', { name: client.name })} onClick={() => setEditor(client)}><Pencil size={16} /></button>
-                    <button aria-label={t('clients.deleteClient', { name: client.name })} onClick={() => void remove([client])}><Trash2 size={16} /></button>
+                    <button aria-label={t('clients.deleteClient', { name: client.name })} onClick={() => setDeleting([client])}><Trash2 size={16} /></button>
                   </td>
                 </tr>
               ))}
@@ -104,6 +104,16 @@ export function Clients() {
           <p>{t(clients.length ? 'clients.noMatchHelp' : 'clients.emptyHelp')}</p>
           {!clients.length && <button className={styles.primary} onClick={() => setEditor(null)}><Plus size={18} />{t('clients.add')}</button>}
         </div>
+      )}
+      {deleting && deleting.length > 0 && (
+        <ConfirmDialog
+          danger
+          title={t('clients.deleteTitle')}
+          message={deleting.length === 1 ? t('clients.deleteOne', { name: deleting[0].name }) : t('clients.deleteMany', { count: deleting.length })}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => void remove(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
       )}
       {editor !== undefined && (
         <ClientForm

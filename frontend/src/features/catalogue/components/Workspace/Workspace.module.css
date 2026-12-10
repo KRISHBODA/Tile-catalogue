@@ -159,3 +159,13 @@
 .stepActions button,.stepLink{padding:6px 11px!important;font-size:13px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#111;text-decoration:none;display:inline-flex}
 .stepActions button:hover,.stepLink:hover{background:#eee}
 @media(max-width:900px){.gettingStarted{margin-inline:16px}}
+/* Photo viewer: centred, the whole tile shown as large as the window allows, and clear against the background. */
+.gallery{margin:auto}
+.imageStage{background:#e3e3e3}
+.gallery .largeImage{height:calc(100dvh - 270px);min-height:320px;padding:18px;box-sizing:border-box;filter:drop-shadow(0 3px 12px #0003)}
+.gallery .thumbnails{justify-content:center;gap:10px;padding:6px 16px 14px}
+.gallery .thumbnails button{padding:3px;background:#e3e3e3}
+.gallery .thumbnails button .thumbImage{width:64px;height:84px;object-fit:contain}
+@media(max-width:900px){.gallery .largeImage{height:calc(100dvh - 250px)}}
+/* The sort menu is only as wide as its text, with the arrow close beside it. */
+.workspace > .searchBar > select:not([multiple]){field-sizing:content;width:auto;min-width:0;flex:none;padding-inline-start:12px;padding-inline-end:34px;background-position:right 10px center}

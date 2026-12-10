@@ -1,4 +1,4 @@
-.page{--ink:#171717;--muted:#707070;--line:#dedede;min-height:calc(100dvh - 70px);padding:28px 30px;background:#fff;color:var(--ink)}
+.page{--ink:#171717;--muted:#707070;--line:#dedede;min-height:100dvh;padding:28px 30px;background:#fff;color:var(--ink)}
 .page button,.page input{font:inherit;color:inherit}
 .page button{cursor:pointer}
 .header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:22px;border-bottom:1px solid var(--line)}
@@ -31,7 +31,7 @@
 .empty p{max-width:490px;margin:0;font-size:13px;line-height:1.6}
 .empty>button,.dialog footer>button{display:inline-flex;align-items:center;gap:8px;margin-top:17px;padding:9px 13px;border:1px solid #bbb;border-radius:6px;background:white}
 .empty>button:hover,.dialog footer>button:hover{background:#f3f3f3}
-.notice{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;margin-top:14px;border:1px solid var(--line);background:#f7f7f7;font-size:13px}
+.notice{position:sticky;top:10px;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;margin-top:14px;border:1px solid var(--line);background:#f7f7f7;font-size:13px}
 .notice button{border:0;background:transparent;font-size:20px}
 .backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#0007}
 .dialog{width:min(540px,100%);padding:22px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 16px 48px #0003}

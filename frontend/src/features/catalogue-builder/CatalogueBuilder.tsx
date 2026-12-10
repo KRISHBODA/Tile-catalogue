@@ -13,6 +13,7 @@ import { ClientLogo, useClients } from '@/features/clients';
 import type { CatalogueDesign, CatalogueMedia } from '@/features/catalogue';
 import styles from './builder.module.css';
 import { BuilderGuide } from './BuilderGuide';
+import { LayoutThumb } from './LayoutThumb';
 import { asUnit, sizeInUnit, thicknessInUnit } from './utils/units';
 import { chooseSaveTarget, createCataloguePdf, pdfFileName, type PdfSaveTarget } from './utils/cataloguePdf';
 
@@ -425,6 +426,173 @@ export function CatalogueBuilder() {
     };
   }, [preview, printPending, printRoot, name, t]);
 
+  // Layout cards preview the real pages with this catalogue's designs, or the library's first designs when none are chosen yet.
+  const sampleProducts = (selectedProducts.length ? selectedProducts : products).slice(0, indexPageCapacity);
+
+  const renderTileIndexPage = (page: number, pageProducts: CatalogueDesign[], sample = false) => {
+            const collections = [...new Set(pageProducts.map((product) => product.collection.trim()).filter(Boolean))];
+            const singleCollection = collections.length === 1 ? collections[0] : '';
+            return (
+              <section id={page === 0 && !sample ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.tileIndexPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'index'} data-index-layout={chosen.index} key={`index-${page}`}>
+                <div className={styles.tileIndexTitle}>
+                  <strong>{singleCollection || name || t('catalogueBuilder.indexTitle')}</strong>
+                  {singleCollection && <span>{t('catalogueBuilder.collectionLabel')}</span>}
+                </div>
+                <img className={styles.tileIndexLogo} src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
+                <div className={styles.tileIndexGrid}>
+                  {pageProducts.map((product) => {
+                    const face = product.media.find((media) => media.role === 'tile-face');
+                    return (
+                      <a className={styles.tileIndexItem} href={`#catalogue-product-${product.id}`} key={product.id}>
+                        <span className={styles.tileIndexSwatch}>
+                          {face ? <ProductImage id={face.id} alt={product.name} /> : null}
+                        </span>
+                        <span className={styles.tileIndexName}>
+                          {splitIndexName(product.name).map((line) => <span key={line}>{line}</span>)}
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+                <div className={styles.tileIndexTap}>
+                  <Pointer className={styles.tileIndexTapIcon} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t('catalogueBuilder.tapToExplore')}</span>
+                </div>
+                <p className={styles.tileIndexHelp}>{t('catalogueBuilder.indexHelp')}</p>
+                <p className={styles.tileIndexWebsite}>{t('catalogueBuilder.website')}</p>
+              </section>
+            );
+  };
+
+  const renderDynamicIndexPage = (page: number, pageProducts: CatalogueDesign[], sample = false) => (
+            <section id={page === 0 && !sample ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'index'} data-index-layout={chosen.index} key={`index-${page}`}>
+              <header className={styles.dynamicIndexHeading}>
+                <div>
+                  <strong>{name || t('catalogueBuilder.indexTitle')}</strong>
+                </div>
+              </header>
+              <div className={styles.dynamicIndexGrid} style={getIndexGridStyle(pageProducts.length)}>
+                {pageProducts.map((product) => {
+                  const face = product.media.find((media) => media.role === 'tile-face');
+                  return (
+                    <figure className={styles.dynamicIndexItem} key={product.id}>
+                      <a className={styles.dynamicIndexLink} href={`#catalogue-product-${product.id}`}>
+                        <div className={styles.dynamicIndexSwatch}>
+                          {face ? <ProductImage id={face.id} alt={product.name} /> : <span>{product.name}</span>}
+                        </div>
+                        <figcaption>{product.name}</figcaption>
+                      </a>
+                    </figure>
+                  );
+                })}
+              </div>
+              <footer className={styles.dynamicIndexFooter}>{t('catalogueBuilder.indexFooter')}</footer>
+            </section>
+  );
+
+  const renderProductPages = (product: CatalogueDesign, sample = false) => {
+            const tileFaces = product.media.filter((media) => media.role === 'tile-face');
+            // The reference layout always shows two portrait face tiles. Use the real extra faces (2 and 3);
+            // when a design has fewer, fill the empty slot with a different crop of face 1 (top-left / bottom-right),
+            // so no tile is an exact copy of the main image.
+            const randomSlots: { media: CatalogueMedia; crop?: 'a' | 'b' }[] = tileFaces[0] ? [
+              tileFaces[1] ? { media: tileFaces[1] } : { media: tileFaces[0], crop: 'a' },
+              tileFaces[2] ? { media: tileFaces[2] } : { media: tileFaces[0], crop: 'b' },
+            ] : [];
+            const roomImages = product.media.filter((media) => media.role === 'preview');
+            const variant = product.variants?.[0];
+            const collectionName = product.collection || product.availableCollection || '';
+            const surfaceValue = product.surface || variant?.surface || product.availableSurface || '—';
+            const sizeValue = product.size || variant?.size || product.availableSize || '—';
+            const thickness = product.thickness || variant?.thickness || product.availableThickness;
+            // Spec values in the catalogue style: "1200x1800MM" and "09 MM".
+            const lengthUnit = asUnit(unit);
+            const sizeSpec = sizeValue === '—' ? sizeValue : sizeInUnit(sizeValue, lengthUnit);
+            const thicknessNumber = thickness?.replace(/\s*mm$/i, '').trim();
+            const thicknessSpec = thicknessNumber ? thicknessInUnit(thicknessNumber, lengthUnit) : '—';
+            const virtualUrl = product.url360?.trim() || '';
+            const qrValue = virtualUrl || [
+              `Product: ${product.name}`,
+              `Collection: ${collectionName || '—'}`,
+              `Surface: ${surfaceValue}`,
+              `Size: ${sizeSpec}`,
+              `Thickness: ${thicknessSpec}`,
+            ].join('\n');
+            return (
+              <Fragment key={product.id}>
+                {!sample && roomImages.map((room) => (
+                  <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
+                    <ProductImage id={room.id} alt={product.name} />
+                    <footer className={styles.roomCaption}>
+                      <strong>{product.name}</strong>
+                    </footer>
+                  </section>
+                ))}
+                <section id={sample ? undefined : `catalogue-product-${product.id}`} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'product'} data-design-layout={chosen.design}>
+                  <div className={styles.tileHero}>
+                    {tileFaces[0] ? <ProductImage id={tileFaces[0].id} alt={product.name} /> : <div className={styles.missingTile}>{product.name}</div>}
+                    {logo && <img className={styles.flaisSeal} src="/catalogue-themes/flais-book/flais-seal.png" alt="Flais Granito" />}
+                  </div>
+                  <div className={styles.productDetails}>
+                    <a className={styles.returnToIndex} href="#catalogue-index" aria-label={t('catalogueBuilder.returnToIndex')}>
+                      <Pointer className={styles.returnToIndexIcon} strokeWidth={1.5} aria-hidden="true" />
+                      <span className={styles.returnToIndexText}>
+                        <span>{t('catalogueBuilder.returnToLabel')}</span>
+                        <strong>{t('catalogueBuilder.indexLabel')}</strong>
+                      </span>
+                    </a>
+                    <div className={styles.collectionMark}>
+                      <strong>{collectionName || surfaceValue}</strong>
+                      <span>{t('catalogueBuilder.collectionLabel')}</span>
+                    </div>
+                    {randomSlots.length > 0 && (
+                      <div className={styles.randomGrid}>
+                        {randomSlots.map((slot, index) => (
+                          <figure key={`${slot.media.id}-${index}`} data-crop={slot.crop}>
+                            <ProductImage id={slot.media.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 2}`} />
+                          </figure>
+                        ))}
+                      </div>
+                    )}
+                    <div className={styles.productIdentity}>
+                      <h2>{product.name}</h2>
+                      {product.extraName && <p>{product.extraName}</p>}
+                    </div>
+                    {randomSlots.length > 0 && (
+                      <div className={styles.randomFaceLegend}>
+                        <span>{t('catalogueBuilder.randomFaceCount', { count: String(tileFaces.length).padStart(2, '0') })}</span>
+                        <div className={styles.randomFaceSwatches} aria-hidden="true"><i /><i /><i /></div>
+                      </div>
+                    )}
+                    <div className={styles.qrCallout}>
+                      <QRCodeSVG
+                        value={qrValue}
+                        size={144}
+                        level="M"
+                        marginSize={0}
+                        title={virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}
+                      />
+                      <span>{virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}</span>
+                    </div>
+                    <dl className={styles.productSpecs}>
+                      {[
+                        // Values are cased here, not with CSS, so the size keeps its lowercase "x" (1200x1800MM).
+                        [t('catalogue.fields.surface'), surfaceValue.toUpperCase()],
+                        [t('catalogue.fields.size'), sizeSpec],
+                        [t('catalogueBuilder.thicknessSpecLabel'), thicknessSpec],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </section>
+              </Fragment>
+            );
+  };
+
   const renderLayoutCard = (section: Section, layout: string) => {
     const isStory = section === 'story';
     const isIndex = section === 'index';
@@ -456,7 +624,7 @@ export function CatalogueBuilder() {
     return (
       <button
         type="button"
-        className={`${styles.layoutCard} ${active ? styles.active : ''}`}
+        className={`${styles.layoutCard} ${(isIndex || isDesign) && sampleProducts.length ? styles.wide : ''} ${active ? styles.active : ''}`}
         key={layout}
         aria-pressed={active}
         onClick={() => {
@@ -472,7 +640,15 @@ export function CatalogueBuilder() {
           else if (isDesign) setChosen((current) => ({ ...current, design: layout }));
         }}
       >
-        {isIndex ? (
+        {(isIndex || isDesign) && sampleProducts.length ? (
+          <LayoutThumb>
+            {isDesign
+              ? renderProductPages(sampleProducts[0], true)
+              : layout === 'tile-index'
+                ? renderTileIndexPage(0, sampleProducts.slice(0, tileIndexPageCapacity), true)
+                : renderDynamicIndexPage(0, sampleProducts, true)}
+          </LayoutThumb>
+        ) : isIndex ? (
           <div className={`${styles.indexTemplateThumb} ${styles.templateThumb} ${layout === 'tile-index' ? styles.tileIndexThumb : ''}`} aria-hidden="true">
             <span />
             <span />
@@ -489,7 +665,7 @@ export function CatalogueBuilder() {
           </div>
         ) : (
           <img
-            className={`${styles.templateThumb} ${isStory ? '' : styles.indexThumb}`}
+            className={`${styles.templateThumb} ${isStory ? styles.storyThumb : section === 'technical' ? styles.technicalThumb : styles.indexThumb}`}
             src={image}
             alt={label}
           />
@@ -582,11 +758,9 @@ export function CatalogueBuilder() {
         </label>
         {publicCatalogue && <span className={styles.qualityHint} role="status">{hiddenPrivate ? t('catalogueBuilder.publicHidden', { count: hiddenPrivate }) : t('catalogueBuilder.publicHint')}</span>}
         <span className={styles.qualityLabel}><Printer size={15} />{t('catalogueBuilder.printQuality')}</span>
-        <span className={styles.qualityHint}>{t('catalogueBuilder.printQualityHint')}</span>
       </section>
       <div className={`${styles.workarea} ${preview ? styles.previewMode : ''}`}>
         <section className={styles.layouts} aria-label="Page layouts">
-          <div className={styles.templateNotice}>{t('catalogueBuilder.pageArtworkNotice')}</div>
           {(Object.keys(layouts) as Section[])
             .filter((section) => section !== 'divider' || dividers)
             .map((section) => (
@@ -727,167 +901,9 @@ export function CatalogueBuilder() {
               {index === 0 && coverLogoId && <ClientLogo id={coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
             </section>
           ))}
-          {isTileIndex && indexPages.map(({ page, products: pageProducts }) => {
-            const collections = [...new Set(pageProducts.map((product) => product.collection.trim()).filter(Boolean))];
-            const singleCollection = collections.length === 1 ? collections[0] : '';
-            return (
-              <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.tileIndexPage}`} data-catalogue-page data-page-type="index" data-index-layout={chosen.index} key={`index-${page}`}>
-                <div className={styles.tileIndexTitle}>
-                  <strong>{singleCollection || name || t('catalogueBuilder.indexTitle')}</strong>
-                  {singleCollection && <span>{t('catalogueBuilder.collectionLabel')}</span>}
-                </div>
-                <img className={styles.tileIndexLogo} src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
-                <div className={styles.tileIndexGrid}>
-                  {pageProducts.map((product) => {
-                    const face = product.media.find((media) => media.role === 'tile-face');
-                    return (
-                      <a className={styles.tileIndexItem} href={`#catalogue-product-${product.id}`} key={product.id}>
-                        <span className={styles.tileIndexSwatch}>
-                          {face ? <ProductImage id={face.id} alt={product.name} /> : null}
-                        </span>
-                        <span className={styles.tileIndexName}>
-                          {splitIndexName(product.name).map((line) => <span key={line}>{line}</span>)}
-                        </span>
-                      </a>
-                    );
-                  })}
-                </div>
-                <div className={styles.tileIndexTap}>
-                  <Pointer className={styles.tileIndexTapIcon} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{t('catalogueBuilder.tapToExplore')}</span>
-                </div>
-                <p className={styles.tileIndexHelp}>{t('catalogueBuilder.indexHelp')}</p>
-                <p className={styles.tileIndexWebsite}>{t('catalogueBuilder.website')}</p>
-              </section>
-            );
-          })}
-          {!isTileIndex && indexPages.map(({ page, products: pageProducts }) => (
-            <section id={page === 0 ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.dynamicIndexPage}`} data-catalogue-page data-page-type="index" data-index-layout={chosen.index} key={`index-${page}`}>
-              <header className={styles.dynamicIndexHeading}>
-                <div>
-                  <strong>{name || t('catalogueBuilder.indexTitle')}</strong>
-                </div>
-              </header>
-              <div className={styles.dynamicIndexGrid} style={getIndexGridStyle(pageProducts.length)}>
-                {pageProducts.map((product) => {
-                  const face = product.media.find((media) => media.role === 'tile-face');
-                  return (
-                    <figure className={styles.dynamicIndexItem} key={product.id}>
-                      <a className={styles.dynamicIndexLink} href={`#catalogue-product-${product.id}`}>
-                        <div className={styles.dynamicIndexSwatch}>
-                          {face ? <ProductImage id={face.id} alt={product.name} /> : <span>{product.name}</span>}
-                        </div>
-                        <figcaption>{product.name}</figcaption>
-                      </a>
-                    </figure>
-                  );
-                })}
-              </div>
-              <footer className={styles.dynamicIndexFooter}>{t('catalogueBuilder.indexFooter')}</footer>
-            </section>
-          ))}
-          {selectedProducts.map((product) => {
-            const tileFaces = product.media.filter((media) => media.role === 'tile-face');
-            // The reference layout always shows two portrait face tiles. Use the real extra faces (2 and 3);
-            // when a design has fewer, fill the empty slot with a different crop of face 1 (top-left / bottom-right),
-            // so no tile is an exact copy of the main image.
-            const randomSlots: { media: CatalogueMedia; crop?: 'a' | 'b' }[] = tileFaces[0] ? [
-              tileFaces[1] ? { media: tileFaces[1] } : { media: tileFaces[0], crop: 'a' },
-              tileFaces[2] ? { media: tileFaces[2] } : { media: tileFaces[0], crop: 'b' },
-            ] : [];
-            const roomImages = product.media.filter((media) => media.role === 'preview');
-            const variant = product.variants?.[0];
-            const collectionName = product.collection || product.availableCollection || '';
-            const surfaceValue = product.surface || variant?.surface || product.availableSurface || '—';
-            const sizeValue = product.size || variant?.size || product.availableSize || '—';
-            const thickness = product.thickness || variant?.thickness || product.availableThickness;
-            // Spec values in the catalogue style: "1200x1800MM" and "09 MM".
-            const lengthUnit = asUnit(unit);
-            const sizeSpec = sizeValue === '—' ? sizeValue : sizeInUnit(sizeValue, lengthUnit);
-            const thicknessNumber = thickness?.replace(/\s*mm$/i, '').trim();
-            const thicknessSpec = thicknessNumber ? thicknessInUnit(thicknessNumber, lengthUnit) : '—';
-            const virtualUrl = product.url360?.trim() || '';
-            const qrValue = virtualUrl || [
-              `Product: ${product.name}`,
-              `Collection: ${collectionName || '—'}`,
-              `Surface: ${surfaceValue}`,
-              `Size: ${sizeSpec}`,
-              `Thickness: ${thicknessSpec}`,
-            ].join('\n');
-            return (
-              <Fragment key={product.id}>
-                {roomImages.map((room) => (
-                  <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
-                    <ProductImage id={room.id} alt={product.name} />
-                    <footer className={styles.roomCaption}>
-                      <strong>{product.name}</strong>
-                    </footer>
-                  </section>
-                ))}
-                <section id={`catalogue-product-${product.id}`} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage}`} data-catalogue-page data-page-type="product" data-design-layout={chosen.design}>
-                  <div className={styles.tileHero}>
-                    {tileFaces[0] ? <ProductImage id={tileFaces[0].id} alt={product.name} /> : <div className={styles.missingTile}>{product.name}</div>}
-                    {logo && <img className={styles.flaisSeal} src="/catalogue-themes/flais-book/flais-seal.png" alt="Flais Granito" />}
-                  </div>
-                  <div className={styles.productDetails}>
-                    <a className={styles.returnToIndex} href="#catalogue-index" aria-label={t('catalogueBuilder.returnToIndex')}>
-                      <Pointer className={styles.returnToIndexIcon} strokeWidth={1.5} aria-hidden="true" />
-                      <span className={styles.returnToIndexText}>
-                        <span>{t('catalogueBuilder.returnToLabel')}</span>
-                        <strong>{t('catalogueBuilder.indexLabel')}</strong>
-                      </span>
-                    </a>
-                    <div className={styles.collectionMark}>
-                      <strong>{collectionName || surfaceValue}</strong>
-                      <span>{t('catalogueBuilder.collectionLabel')}</span>
-                    </div>
-                    {randomSlots.length > 0 && (
-                      <div className={styles.randomGrid}>
-                        {randomSlots.map((slot, index) => (
-                          <figure key={`${slot.media.id}-${index}`} data-crop={slot.crop}>
-                            <ProductImage id={slot.media.id} alt={`${product.name} ${t('catalogue.fields.faces')} ${index + 2}`} />
-                          </figure>
-                        ))}
-                      </div>
-                    )}
-                    <div className={styles.productIdentity}>
-                      <h2>{product.name}</h2>
-                      {product.extraName && <p>{product.extraName}</p>}
-                    </div>
-                    {randomSlots.length > 0 && (
-                      <div className={styles.randomFaceLegend}>
-                        <span>{t('catalogueBuilder.randomFaceCount', { count: String(tileFaces.length).padStart(2, '0') })}</span>
-                        <div className={styles.randomFaceSwatches} aria-hidden="true"><i /><i /><i /></div>
-                      </div>
-                    )}
-                    <div className={styles.qrCallout}>
-                      <QRCodeSVG
-                        value={qrValue}
-                        size={144}
-                        level="M"
-                        marginSize={0}
-                        title={virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}
-                      />
-                      <span>{virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')}</span>
-                    </div>
-                    <dl className={styles.productSpecs}>
-                      {[
-                        // Values are cased here, not with CSS, so the size keeps its lowercase "x" (1200x1800MM).
-                        [t('catalogue.fields.surface'), surfaceValue.toUpperCase()],
-                        [t('catalogue.fields.size'), sizeSpec],
-                        [t('catalogueBuilder.thicknessSpecLabel'), thicknessSpec],
-                      ].map(([label, value]) => (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                </section>
-              </Fragment>
-            );
-          })}
+          {isTileIndex && indexPages.map(({ page, products: pageProducts }) => renderTileIndexPage(page, pageProducts))}
+          {!isTileIndex && indexPages.map(({ page, products: pageProducts }) => renderDynamicIndexPage(page, pageProducts))}
+          {selectedProducts.map((product) => renderProductPages(product))}
           {includeTechnical && technicalPages.map((src, index) => (
             <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.technicalPage}`} data-catalogue-page key={src}>
               <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.technicalPageNumber', { number: index + 1 })} />

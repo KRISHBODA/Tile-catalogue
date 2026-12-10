@@ -10,3 +10,4 @@ export * from "./Checkbox";
 export * from "./Card";
 export * from "./Notice";
 export * from "./Pagination";
+export * from "./ConfirmDialog";

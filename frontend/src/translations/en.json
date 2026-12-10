@@ -38,6 +38,7 @@
     "catalogueHistory": "Catalogue History",
     "createPdf": "Create PDF",
     "pdfBasketCount": "{count} designs ready for the PDF",
+    "pdfBasketCount_one": "{count} design ready for the PDF",
     "clients": "Clients",
     "toggleMenu": "Open or close the menu"
   },
@@ -109,7 +110,9 @@
     "pageArtworkNotice": "Build your catalogue in order: story pages, product index, selected designs, technical pages, then the contact page.",
     "endlessStoryName": "Endless Collection · 10 opening pages",
     "storyTemplateReady": "{count} pages included",
+    "storyTemplateReady_one": "{count} page included",
     "indexTemplateCount": "{count} index pages included",
+    "indexTemplateCount_one": "{count} index page included",
     "selectedDesignIndexName": "Selected product index",
     "tileIndexName": "Tile grid",
     "roundIndexName": "Round swatches",
@@ -119,6 +122,7 @@
     "contactSection": "Contact page",
     "contactTemplateName": "Flais contact page",
     "pageCount": "{count} pages",
+    "pageCount_one": "{count} page",
     "excluded": "Excluded",
     "indexPageNumber": "Page {current} of {total}",
     "technicalPageNumber": "Technical page {number}",
@@ -161,6 +165,7 @@
     "manageClients": "Manage clients",
     "publicHint": "Public: designs marked Private are left out.",
     "publicHidden": "Public: {count} private design(s) left out.",
+    "publicHidden_one": "Public: {count} private design left out.",
     "guide": {
       "title": "How to make a catalogue",
       "hide": "Hide this guide",
@@ -172,7 +177,8 @@
       },
       "designs": {
         "title": "Choose designs",
-        "text": "{count} designs are in this catalogue. Tick more in the Product list, or add them from the list on the right."
+        "text": "{count} designs are in this catalogue. Tick more in the Product list, or add them from the list on the right.",
+        "text_one": "{count} design is in this catalogue. Tick more in the Product list, or add them from the list on the right."
       },
       "layouts": {
         "title": "Pick the layouts",
@@ -248,7 +254,9 @@
     "extraFilters": "Extra filters",
     "presence": "Has {field}",
     "matchCount": "{count} designs",
+    "matchCount_one": "{count} design",
     "selectedCount": "{count} selected designs",
+    "selectedCount_one": "{count} selected design",
     "sort": "Sort designs",
     "sorts": {
       "latest": "Latest first",
@@ -265,6 +273,7 @@
     "applyColumn": "Apply {field} to edited rows",
     "editCell": "Edit {field} for {name}",
     "saved": "Saved {count} designs.",
+    "saved_one": "Saved {count} design.",
     "batchLimit": "Select up to 100 designs per save.",
     "retry": "Retry",
     "trash": "Trash",
@@ -289,6 +298,7 @@
     "importReview": "{count} designs detected · {ignored} unsupported files ignored",
     "importProgress": "Uploading {current}/{total} · {name}",
     "importComplete": "Imported {count} designs successfully.",
+    "importComplete_one": "Imported {count} design successfully.",
     "allSkipped": "All designs were skipped because they already exist.",
     "files": "Files",
     "result": "Action",
@@ -391,6 +401,7 @@
       "opensLink": "Opens the 360° link",
       "opensDetails": "Shows the design details",
       "more": "and {count} more in the download.",
+      "more_one": "and {count} more in the download.",
       "failed": "The QR codes could not be created. Try again."
     },
     "compactRows": "Compact rows",
@@ -439,7 +450,9 @@
     "deleteClient": "Delete {name}",
     "deleteOne": "Delete {name}? Catalogues already made keep their PDFs.",
     "deleteMany": "Delete {count} clients? Catalogues already made keep their PDFs.",
+    "deleteMany_one": "Delete {count} client? Catalogues already made keep their PDFs.",
     "deleted": "Deleted {count} client(s).",
+    "deleted_one": "Deleted {count} client.",
     "created": "{name} was added.",
     "updated": "{name} was updated.",
     "empty": "No clients yet",
@@ -468,7 +481,6 @@
       "whiteLogo": "White logo"
     },
     "errors": {
-      "nameRequired": "Enter the client name.",
       "nameExists": "A client with this name already exists.",
       "websiteInvalid": "Enter a valid website, such as www.example.com.",
       "phoneInvalid": "Enter 6 to 15 digits.",
@@ -478,8 +490,11 @@
       "logoType": "Choose a PNG, JPG or WEBP image.",
       "logoSize": "The logo must be 5 MB or smaller.",
       "logoUpload": "The logo could not be uploaded. Check your connection and sign-in.",
-      "storage": "This browser could not save the client. Free some space and try again."
-    }
+      "storage": "This browser could not save the client. Free some space and try again.",
+      "empty": "Fill in at least one field."
+    },
+    "deleteTitle": "Delete client?",
+    "unnamed": "Untitled client"
   },
   "history": {
     "assignTitle": "Assign to a client",
@@ -503,7 +518,12 @@
     "backToProducts": "Back to products",
     "create": "Create catalogue",
     "createWithCount": "Create catalogue ({count} designs)",
+    "createWithCount_one": "Create catalogue ({count} design)",
     "pickDesigns": "Pick designs first",
-    "emptyHelp": "Tick designs in the Product list, then press Create PDF. The finished catalogue is saved here."
+    "emptyHelp": "Tick designs in the Product list, then press Create PDF. The finished catalogue is saved here.",
+    "deleteConfirm": "\"{name}\" will be removed from Catalogue History. This cannot be undone.",
+    "deleted": "Deleted \"{name}\".",
+    "deleteFailed": "This entry could not be deleted. Check your connection and sign-in, then try again.",
+    "deleteTitle": "Delete catalogue?"
   }
 }

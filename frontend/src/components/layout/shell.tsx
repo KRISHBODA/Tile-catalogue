@@ -40,6 +40,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, isAuthenticated, path, router]);
 
+  // These pages fill the whole area beside the sidebar, with no grey margin around them.
+  const fullBleed = path === "/products" || path === "/clients" || path.startsWith("/catalogues");
+
   const handleToggleSidebar = () => {
     if (typeof window !== "undefined" && window.innerWidth <= 900) {
       setIsMobileOpen((prev) => !prev);
@@ -119,7 +122,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           isSidebarCollapsed={isCollapsed}
         />
 
-        <main id="main-content" className={`${styles.main} ${path === "/products" ? styles.productMain : ""}`}>
+        <main id="main-content" className={`${styles.main} ${fullBleed ? styles.productMain : ""}`}>
           {children}
         </main>
       </div>

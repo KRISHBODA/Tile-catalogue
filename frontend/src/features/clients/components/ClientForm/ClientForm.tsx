@@ -6,7 +6,7 @@ import { catalogueService } from '@/services/catalogueService';
 import { clientService } from '@/services/clientService';
 import type { Client, ClientDraft, ClientField } from '../../types';
 import { ClientLogo } from '../ClientLogo';
-import { cleanClient, emptyClientDraft, logoTypes, maxLogoBytes, phoneCodes, validateClient, type ClientErrors } from '../../utils/clientModel';
+import { cleanClient, emptyClientDraft, isEmptyClient, logoTypes, maxLogoBytes, phoneCodes, validateClient, type ClientErrors } from '../../utils/clientModel';
 import styles from '../Clients/clients.module.css';
 
 type LogoKey = 'logoId' | 'whiteLogoId';
@@ -105,10 +105,15 @@ export function ClientForm({ client, clients, onClose, onSaved }: { client: Clie
     const cleaned = cleanClient(draft);
     const found = validateClient(cleaned, clients);
     setErrors(found);
+    setMessage('');
     if (Object.keys(found).length) return;
+    if (isEmptyClient(cleaned)) {
+      setMessage(t('clients.errors.empty'));
+      return;
+    }
     setBusy('save');
     try {
-      onSaved(await clientService.save(cleaned));
+      onSaved(await clientService.save({ ...cleaned, name: cleaned.name || t('clients.unnamed') }));
     } catch {
       setMessage(t('clients.errors.storage'));
       setBusy(null);
@@ -123,7 +128,7 @@ export function ClientForm({ client, clients, onClose, onSaved }: { client: Clie
       </header>
       <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <div className={styles.grid}>
-          {field('name', 'clients.fields.name', { required: true })}
+          {field('name', 'clients.fields.name')}
           {field('website', 'clients.fields.website', { placeholder: 'www.example.com' })}
           {phone('phoneCode', 'phone', 'clients.fields.phone')}
           {phone('phoneCode2', 'phone2', 'clients.fields.phone2')}

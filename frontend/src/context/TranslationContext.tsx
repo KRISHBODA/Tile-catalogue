@@ -23,18 +23,22 @@ export function TranslationProvider({
   const value = useMemo(() => {
     const currentDict = translations[locale] || en;
 
-    const t = (key: TranslationKey | string, params?: Record<string, string | number>): string => {
-      const keys = key.split(".");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lookup = (path: string): any => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let result: any = currentDict;
-
-      for (const k of keys) {
-        if (result && typeof result === "object" && k in result) {
-          result = result[k];
-        } else {
-          return key; // fallback to key itself if not found
-        }
+      let found: any = currentDict;
+      for (const k of path.split(".")) {
+        if (found && typeof found === "object" && k in found) found = found[k];
+        else return undefined;
       }
+      return found;
+    };
+
+    const t = (key: TranslationKey | string, params?: Record<string, string | number>): string => {
+      // A text with a count can have a "_one" version for exactly 1, e.g. "pageCount_one": "{count} page".
+      const single = params?.count === 1 ? lookup(`${key}_one`) : undefined;
+      const result = typeof single === "string" ? single : lookup(key);
+      if (result === undefined) return key; // fallback to key itself if not found
 
       if (typeof result !== "string") {
         return key;

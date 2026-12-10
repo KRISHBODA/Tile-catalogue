@@ -37,7 +37,9 @@
     "catalogueBuilder": "Catalogue Builder",
     "catalogueHistory": "Catalogue History",
     "createPdf": "Create PDF",
-    "pdfBasketCount": "{count} designs ready for the PDF"
+    "pdfBasketCount": "{count} designs ready for the PDF",
+    "clients": "Clients",
+    "toggleMenu": "Open or close the menu"
   },
   "products": {
     "title": "All products",
@@ -155,7 +157,10 @@
     "pdfProgress": "Creating PDF… {done} / {total}",
     "pdfSaving": "Saving PDF…",
     "pdfSaved": "PDF saved.",
-    "pdfFailed": "Could not create the PDF. Please try again."
+    "pdfFailed": "Could not create the PDF. Please try again.",
+    "manageClients": "Manage clients",
+    "publicHint": "Public: designs marked Private are left out.",
+    "publicHidden": "Public: {count} private design(s) left out."
   },
   "errors": {
     "generic": "An unexpected error occurred.",
@@ -222,7 +227,11 @@
     "sorts": {
       "latest": "Latest first",
       "az": "Name A–Z",
-      "za": "Name Z–A"
+      "za": "Name Z–A",
+      "oldest": "Oldest first",
+      "updated": "Recently updated",
+      "sizeLarge": "Size: large to small",
+      "sizeSmall": "Size: small to large"
     },
     "search": "Search design name or extra name…",
     "inlineEdit": "Edit rows",
@@ -269,7 +278,8 @@
       "columns": "Table columns",
       "export": "Export data",
       "download": "Download media",
-      "delete": "Remove from designs"
+      "delete": "Remove from designs",
+      "qr": "QR code"
     },
     "execute": {
       "columns": "Apply columns",
@@ -336,12 +346,108 @@
       "faces": "Randoms",
       "design": "Whole design",
       "alternateName": "Alternate name",
-      "bodyDetails": "Body details"
+      "bodyDetails": "Body details",
+      "updatedAt": "Last updated"
     },
     "replacePreview": "Replace preview",
     "removePreview": "Remove preview",
     "mediaMissing": "Image file is unavailable.",
     "mediaSignIn": "Session expired. Please sign in again.",
-    "createPdf": "Create PDF ({count})"
+    "createPdf": "Create PDF ({count})",
+    "filteredCount": "Filtered: {count} of {total}",
+    "starSize": "Mark {size} as a favourite size",
+    "unstarSize": "Remove {size} from favourite sizes",
+    "qr": {
+      "help": "Each QR code opens the design's 360° link when it has one, otherwise a short sheet with its collection, surface, size and thickness.",
+      "format": "File format",
+      "download": "Download QR code",
+      "downloadZip": "Download all (ZIP)",
+      "opensLink": "Opens the 360° link",
+      "opensDetails": "Shows the design details",
+      "more": "and {count} more in the download.",
+      "failed": "The QR codes could not be created. Try again."
+    }
+  },
+  "clients": {
+    "title": "Clients",
+    "add": "Add client",
+    "search": "Search clients",
+    "table": "Clients table",
+    "selectAll": "Select all clients",
+    "selectClient": "Select {name}",
+    "selectedCount": "{count} selected",
+    "mobile": "Mobile",
+    "required": "required",
+    "optional": "Optional",
+    "countryCode": "Country code",
+    "profileTitle": "Client profile",
+    "editTitle": "Edit client",
+    "create": "Create client",
+    "update": "Update client",
+    "editClient": "Edit {name}",
+    "deleteClient": "Delete {name}",
+    "deleteOne": "Delete {name}? Catalogues already made keep their PDFs.",
+    "deleteMany": "Delete {count} clients? Catalogues already made keep their PDFs.",
+    "deleted": "Deleted {count} client(s).",
+    "created": "{name} was added.",
+    "updated": "{name} was updated.",
+    "empty": "No clients yet",
+    "emptyHelp": "Add a client to put their logo on the cover and contact page of a catalogue.",
+    "noMatch": "No clients match your search",
+    "noMatchHelp": "Try another name, city or phone number.",
+    "uploadLogo": "Upload logo",
+    "uploading": "Uploading…",
+    "removeLogo": "Remove logo",
+    "logoHelp": "Used on white pages, such as the contact page. PNG, JPG or WEBP, up to 5 MB.",
+    "whiteLogoHelp": "Used on dark photos, such as the cover. Falls back to the original logo.",
+    "fields": {
+      "name": "Name",
+      "website": "Website",
+      "phone": "Mobile number",
+      "phone2": "Mobile number 2",
+      "email": "Email address",
+      "email2": "Email address 2",
+      "country": "Country",
+      "state": "State",
+      "city": "City",
+      "gst": "GST number",
+      "cin": "CIN number",
+      "address": "Address",
+      "logo": "Original logo",
+      "whiteLogo": "White logo"
+    },
+    "errors": {
+      "nameRequired": "Enter the client name.",
+      "nameExists": "A client with this name already exists.",
+      "websiteInvalid": "Enter a valid website, such as www.example.com.",
+      "phoneInvalid": "Enter 6 to 15 digits.",
+      "emailInvalid": "Enter a valid email address.",
+      "gstInvalid": "Enter a valid 15-character GST number.",
+      "cinInvalid": "Enter a valid 21-character CIN number.",
+      "logoType": "Choose a PNG, JPG or WEBP image.",
+      "logoSize": "The logo must be 5 MB or smaller.",
+      "logoUpload": "The logo could not be uploaded. Check your connection and sign-in.",
+      "storage": "This browser could not save the client. Free some space and try again."
+    }
+  },
+  "history": {
+    "assignTitle": "Assign to a client",
+    "assignHelp": "Choose the client this catalogue is for.",
+    "noClient": "No client",
+    "save": "Save",
+    "assigned": "Assigned to {name}.",
+    "unassigned": "Client removed.",
+    "assign": "Assign {name} to a client",
+    "share": "Share {name}",
+    "regenerate": "Re-generate the PDF of {name}",
+    "shareTitle": "Share catalogue",
+    "shareHelp": "The PDF is not stored online, so download it first, then send it as an attachment.",
+    "emailClient": "Email the client",
+    "noEmail": "This client has no email address. Add one in Clients.",
+    "copyMessage": "Copy message",
+    "copied": "Message copied.",
+    "copyFailed": "Could not copy. Select the text and copy it.",
+    "message": "Hello,\n\nPlease find the catalogue \"{name}\" attached.\n\nRegards",
+    "close": "Close"
   }
 }

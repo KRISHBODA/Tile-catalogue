@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   FileText,
+  Users,
 } from "lucide-react";
 import { useAuth, useTranslation } from "@/context";
 import { usePdfBasket } from "@/features/catalogue";
@@ -45,16 +46,22 @@ export function Sidebar({
       badge: null,
     },
     {
+      label: t("nav.clients"),
+      href: APP_ROUTES.CLIENTS,
+      icon: Users,
+      badge: null,
+    },
+    {
       label: t("nav.catalogueBuilder") || "Catalogue Builder",
       href: "/catalogues/builder",
       icon: Layers,
-      badge: "SOON",
+      badge: null,
     },
     {
       label: t("nav.catalogueHistory") || "Catalogue History",
       href: "/catalogues/history",
       icon: History,
-      badge: "SOON",
+      badge: null,
     },
   ];
 

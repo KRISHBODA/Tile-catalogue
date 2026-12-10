@@ -9,8 +9,10 @@ import { QRCodeSVG } from 'qrcode.react';
 import { catalogueService } from '@/services/catalogueService';
 import { useTranslation } from '@/context';
 import { setPdfBasket, usePdfBasket } from '@/features/catalogue';
+import { ClientLogo, useClients } from '@/features/clients';
 import type { CatalogueDesign, CatalogueMedia } from '@/features/catalogue';
 import styles from './builder.module.css';
+import { asUnit, sizeInUnit, thicknessInUnit } from './utils/units';
 import { chooseSaveTarget, createCataloguePdf, pdfFileName, type PdfSaveTarget } from './utils/cataloguePdf';
 
 type Section = 'story' | 'index' | 'subIndex' | 'design' | 'divider' | 'technical' | 'contact';
@@ -115,7 +117,10 @@ export function CatalogueBuilder() {
   const [sortOrder, setSortOrder] = useState<'az' | 'za'>('az');
   const [name, setName] = useState('');
   const [remarks, setRemarks] = useState('');
+  const clients = useClients();
   const [client, setClient] = useState('');
+  const selectedClient = clients.find((item) => item.id === client);
+  const coverLogoId = selectedClient ? selectedClient.whiteLogoId || selectedClient.logoId : '';
   const [publicCatalogue, setPublicCatalogue] = useState(false);
   const [logo, setLogo] = useState(true);
   const [dividers, setDividers] = useState(true);
@@ -255,7 +260,10 @@ export function CatalogueBuilder() {
     return [facet, Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
   })) as Record<ProductFacet, string[]>, [products]);
 
-  const selectedProducts = products.filter((product) => selected.includes(product.id));
+  const chosenProducts = products.filter((product) => selected.includes(product.id));
+  // A public catalogue can be seen by anyone with the file, so designs marked Private stay out of it.
+  const selectedProducts = publicCatalogue ? chosenProducts.filter((product) => !product.private) : chosenProducts;
+  const hiddenPrivate = chosenProducts.length - selectedProducts.length;
   const activeStory = storyTemplates.find((template) => template.id === chosen.story);
   const activeStoryPages = activeStory?.pages ?? [];
   const isTileIndex = chosen.index === 'tile-index';
@@ -305,7 +313,7 @@ export function CatalogueBuilder() {
     try {
       entry = await catalogueService.createHistory({
         name: name.trim() || 'Untitled catalogue',
-        assignedTo: client || '',
+        assignedTo: selectedClient?.name ?? client,
         config: draftConfig,
       });
     } catch {
@@ -520,7 +528,8 @@ export function CatalogueBuilder() {
           {t('catalogueBuilder.client')}
           <select value={client} onChange={(event) => setClient(event.target.value)}>
             <option value="">{t('catalogueBuilder.selectClient')}</option>
-            <option>{t('catalogueBuilder.generalCatalogue')}</option>
+            <option value={t('catalogueBuilder.generalCatalogue')}>{t('catalogueBuilder.generalCatalogue')}</option>
+            {clients.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
         <label className={styles.toggle}>
@@ -539,6 +548,7 @@ export function CatalogueBuilder() {
             <option>in</option>
           </select>
         </label>
+        {publicCatalogue && <span className={styles.qualityHint} role="status">{hiddenPrivate ? t('catalogueBuilder.publicHidden', { count: hiddenPrivate }) : t('catalogueBuilder.publicHint')}</span>}
         <span className={styles.qualityLabel}><Printer size={15} />{t('catalogueBuilder.printQuality')}</span>
         <span className={styles.qualityHint}>{t('catalogueBuilder.printQualityHint')}</span>
       </section>
@@ -682,6 +692,7 @@ export function CatalogueBuilder() {
               aria-label={t('catalogueBuilder.storyPageNumber', { number: index + 1 })}
             >
               <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.storyPageNumber', { number: index + 1 })} />
+              {index === 0 && coverLogoId && <ClientLogo id={coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
             </section>
           ))}
           {isTileIndex && indexPages.map(({ page, products: pageProducts }) => {
@@ -758,18 +769,18 @@ export function CatalogueBuilder() {
             const surfaceValue = product.surface || variant?.surface || product.availableSurface || '—';
             const sizeValue = product.size || variant?.size || product.availableSize || '—';
             const thickness = product.thickness || variant?.thickness || product.availableThickness;
-            const thicknessValue = thickness ? `${thickness}${/mm/i.test(thickness) ? '' : ' mm'}` : '—';
             // Spec values in the catalogue style: "1200x1800MM" and "09 MM".
-            const sizeSpec = sizeValue === '—' ? sizeValue : `${sizeValue.replace(/\s+/g, '').replace(/[×X]/g, 'x').replace(/mm$/i, '')}MM`;
+            const lengthUnit = asUnit(unit);
+            const sizeSpec = sizeValue === '—' ? sizeValue : sizeInUnit(sizeValue, lengthUnit);
             const thicknessNumber = thickness?.replace(/\s*mm$/i, '').trim();
-            const thicknessSpec = thicknessNumber ? `${/^\d$/.test(thicknessNumber) ? `0${thicknessNumber}` : thicknessNumber} MM` : '—';
+            const thicknessSpec = thicknessNumber ? thicknessInUnit(thicknessNumber, lengthUnit) : '—';
             const virtualUrl = product.url360?.trim() || '';
             const qrValue = virtualUrl || [
               `Product: ${product.name}`,
               `Collection: ${collectionName || '—'}`,
               `Surface: ${surfaceValue}`,
-              `Size: ${sizeValue}`,
-              `Thickness: ${thicknessValue}`,
+              `Size: ${sizeSpec}`,
+              `Thickness: ${thicknessSpec}`,
             ].join('\n');
             return (
               <Fragment key={product.id}>
@@ -854,7 +865,19 @@ export function CatalogueBuilder() {
             <section className={`${styles.cataloguePage} ${styles.portraitPage} ${styles.closingPage}`} data-catalogue-page aria-label={t('catalogueBuilder.contactSection')}>
               <div className={styles.closingFooter}>
                 <div className={styles.closingContact}>
-                  <img src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
+                  {selectedClient?.logoId || selectedClient?.whiteLogoId ? (
+                    <ClientLogo id={selectedClient.logoId || selectedClient.whiteLogoId} alt={selectedClient.name} className={styles.clientContactLogo} />
+                  ) : (
+                    <img src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
+                  )}
+                  {selectedClient && (
+                    <div className={styles.clientContactDetails}>
+                      <strong>{selectedClient.name}</strong>
+                      {selectedClient.address && <p>{selectedClient.address}</p>}
+                      {[selectedClient.city, selectedClient.state, selectedClient.country].filter(Boolean).length > 0 && <p>{[selectedClient.city, selectedClient.state, selectedClient.country].filter(Boolean).join(', ')}</p>}
+                      {(selectedClient.phone || selectedClient.email || selectedClient.website) && <p>{[selectedClient.phone && `${selectedClient.phoneCode} ${selectedClient.phone}`, selectedClient.email, selectedClient.website].filter(Boolean).join('  |  ')}</p>}
+                    </div>
+                  )}
                   <strong>Mfg By Keval Granito LLP</strong>
                   <p>Mfg By Keval Granito LLP</p>
                   <p>Survey No. 151/p1, Unchi Mandal, Halvad Highway,<br />Morbi, Gujarat 363642.</p>

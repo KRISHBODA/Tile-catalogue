@@ -172,3 +172,10 @@
     display: none;
   }
 }
+
+/* Wide screens have the sidebar, so the top bar is not shown. */
+@media (min-width: 901px) {
+  .topbar {
+    display: none;
+  }
+}

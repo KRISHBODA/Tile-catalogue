@@ -8,7 +8,7 @@ export const statuses=['Active','Inactive','Draft','Archived'];
 export type TextField=typeof textFields[number];
 export type BoolField=typeof boolFields[number];
 export const defaultColumns=['tile-face','preview','name','size','collection','surface','body','thickness','faces','status'];
-export const columnKeys=[...defaultColumns,...mediaRoles.filter(r=>!['tile-face','preview','channel','social-image','social-video'].includes(r)),'extraName','alternateName','bodyDetails','tags','colours','group','availableSize','availableCollection','availableSurface','availableBody','availableThickness','border','inDisplay','createdAt','uploadedBy'];
+export const columnKeys=[...defaultColumns,...mediaRoles.filter(r=>!['tile-face','preview','channel','social-image','social-video'].includes(r)),'extraName','alternateName','bodyDetails','tags','colours','group','availableSize','availableCollection','availableSurface','availableBody','availableThickness','border','inDisplay','createdAt','updatedAt','uploadedBy','hsnCode','bookmatch','showInPdf','private','background','borderShadow'];
 export const blank=():CatalogueDesign=>({ ...Object.fromEntries(textFields.map(k=>[k,''])),...Object.fromEntries(boolFields.map(k=>[k,false])),id:'',revision:0,createdAt:'',updatedAt:'',uploadedBy:'',status:'Draft',size:'600 × 1200',thickness:'9',surface:'Matt',body:'Porcelain',media:[],variants:[] } as unknown as CatalogueDesign);
 export function display(d:CatalogueDesign,key:string):string {
  if(key==='faces')return String(d.media.filter(m=>m.role==='tile-face').length);
@@ -39,7 +39,11 @@ export function matches(d:CatalogueDesign,filters:Filters,search='') {
  }
  return true;
 }
-export function sortDesigns(designs:CatalogueDesign[],sort:string) {return [...designs].sort((a,b)=>sort==='az'?a.name.localeCompare(b.name,undefined,{numeric:true}):sort==='za'?b.name.localeCompare(a.name,undefined,{numeric:true}):b.createdAt.localeCompare(a.createdAt));}
+export function sortDesigns(designs:CatalogueDesign[],sort:string) {
+ const byName=(a:CatalogueDesign,b:CatalogueDesign)=>a.name.localeCompare(b.name,undefined,{numeric:true});
+ const area=(d:CatalogueDesign)=>{const m=d.size.match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/i);return m?+m[1]*+m[2]:0;};
+ return [...designs].sort((a,b)=>sort==='az'?byName(a,b):sort==='za'?byName(b,a):sort==='oldest'?a.createdAt.localeCompare(b.createdAt):sort==='updated'?b.updatedAt.localeCompare(a.updatedAt):sort==='sizeLarge'?area(b)-area(a)||byName(a,b):sort==='sizeSmall'?area(a)-area(b)||byName(a,b):b.createdAt.localeCompare(a.createdAt));
+}
 export const safeFileName=(s:string)=>s.replace(/[^a-zA-Z0-9._-]+/g,'_').slice(0,100)||'design';
 export function saveBlob(blob:Blob,name:string) {const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export function csv(designs:CatalogueDesign[],keys:string[],labels:string[]) {

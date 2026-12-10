@@ -179,3 +179,8 @@
 .dynamicIndexItem figcaption{padding-top:2mm!important;font-size:10pt!important;line-height:1.05!important}
 .technicalPage .fullPageArtwork{object-fit:fill!important}
 }
+.clientCoverLogo{position:absolute;top:5%;left:6.8%;width:24%;height:8%;object-fit:contain;object-position:left top}
+.clientContactLogo{display:block;width:20cqw;max-height:10cqw;object-fit:contain;object-position:left center;margin-bottom:3.4cqw}
+.clientContactDetails{display:flex;flex-direction:column;gap:.18cqw;margin-bottom:2.4cqw}
+.clientContactDetails>strong{font-size:2.25cqw;font-weight:800;line-height:1.2}
+.clientContactDetails>p{margin:0;font-size:2.05cqw;line-height:1.4}

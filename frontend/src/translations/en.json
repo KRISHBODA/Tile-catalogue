@@ -160,7 +160,33 @@
     "pdfFailed": "Could not create the PDF. Please try again.",
     "manageClients": "Manage clients",
     "publicHint": "Public: designs marked Private are left out.",
-    "publicHidden": "Public: {count} private design(s) left out."
+    "publicHidden": "Public: {count} private design(s) left out.",
+    "guide": {
+      "title": "How to make a catalogue",
+      "hide": "Hide this guide",
+      "show": "Help",
+      "done": "Done",
+      "name": {
+        "title": "Name it",
+        "text": "Give the catalogue a name. It is used as the PDF file name."
+      },
+      "designs": {
+        "title": "Choose designs",
+        "text": "{count} designs are in this catalogue. Tick more in the Product list, or add them from the list on the right."
+      },
+      "layouts": {
+        "title": "Pick the layouts",
+        "text": "Choose the cover, index and design pages. Use the switches to leave sections out."
+      },
+      "preview": {
+        "title": "Check the preview",
+        "text": "Press Preview to see every page before you create the PDF."
+      },
+      "create": {
+        "title": "Create the PDF",
+        "text": "Press Create PDF, then Download. It is also saved in Catalogue History."
+      }
+    }
   },
   "errors": {
     "generic": "An unexpected error occurred.",
@@ -366,6 +392,31 @@
       "opensDetails": "Shows the design details",
       "more": "and {count} more in the download.",
       "failed": "The QR codes could not be created. Try again."
+    },
+    "compactRows": "Compact rows",
+    "comfortableRows": "Large photos",
+    "howTo": "Tick designs to edit, export, download or add them to a PDF catalogue.",
+    "guide": {
+      "title": "Getting started",
+      "hide": "Hide this guide",
+      "show": "Show getting started",
+      "done": "Done",
+      "add": {
+        "title": "Add your designs",
+        "text": "Add one design, or import many at once with their photos."
+      },
+      "tick": {
+        "title": "Tick the designs for your catalogue",
+        "text": "Use the tick boxes in the list. Your picks stay ticked while you search and filter."
+      },
+      "pdf": {
+        "title": "Create the PDF",
+        "text": "Open the builder, choose the layout and download the catalogue."
+      },
+      "client": {
+        "title": "Add a client",
+        "text": "Put a client's logo and contact details on the cover and last page."
+      }
     }
   },
   "clients": {
@@ -448,6 +499,11 @@
     "copied": "Message copied.",
     "copyFailed": "Could not copy. Select the text and copy it.",
     "message": "Hello,\n\nPlease find the catalogue \"{name}\" attached.\n\nRegards",
-    "close": "Close"
+    "close": "Close",
+    "backToProducts": "Back to products",
+    "create": "Create catalogue",
+    "createWithCount": "Create catalogue ({count} designs)",
+    "pickDesigns": "Pick designs first",
+    "emptyHelp": "Tick designs in the Product list, then press Create PDF. The finished catalogue is saved here."
   }
 }

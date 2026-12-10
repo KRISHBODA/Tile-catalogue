@@ -184,3 +184,13 @@
 .clientContactDetails{display:flex;flex-direction:column;gap:.18cqw;margin-bottom:2.4cqw}
 .clientContactDetails>strong{font-size:2.25cqw;font-weight:800;line-height:1.2}
 .clientContactDetails>p{margin:0;font-size:2.05cqw;line-height:1.4}
+.guide{margin:0 0 4px;padding:16px 20px 18px;border:1px solid #e1e1e1;border-radius:12px;background:#fafafa}
+.guide>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.guide h2{margin:0;font-size:17px;font-weight:600}
+.guide>header button{border:0;background:transparent;padding:5px;cursor:pointer;color:inherit}
+.guide ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 22px}
+.guide li{display:flex;gap:12px;align-items:flex-start}
+.guide li strong{display:block;font-size:14.5px;margin-bottom:3px}
+.guide li p{margin:0;color:#666;font-size:13.5px;line-height:1.45}
+.guideNumber{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1px solid #bbb;background:#fff;font-size:13px;font-weight:600}
+.guide li[data-done] .guideNumber{background:#111;border-color:#111;color:#fff}

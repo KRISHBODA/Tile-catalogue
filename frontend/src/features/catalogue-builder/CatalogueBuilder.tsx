@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ArrowDownToLine, Eye, Pointer, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownToLine, CircleHelp, Eye, Pointer, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { catalogueService } from '@/services/catalogueService';
 import { useTranslation } from '@/context';
@@ -12,6 +12,7 @@ import { setPdfBasket, usePdfBasket } from '@/features/catalogue';
 import { ClientLogo, useClients } from '@/features/clients';
 import type { CatalogueDesign, CatalogueMedia } from '@/features/catalogue';
 import styles from './builder.module.css';
+import { BuilderGuide } from './BuilderGuide';
 import { asUnit, sizeInUnit, thicknessInUnit } from './utils/units';
 import { chooseSaveTarget, createCataloguePdf, pdfFileName, type PdfSaveTarget } from './utils/cataloguePdf';
 
@@ -127,6 +128,28 @@ export function CatalogueBuilder() {
   const [unit, setUnit] = useState('mm');
   const quality = 'Print quality';
   const [preview, setPreview] = useState(false);
+  const [hasPreviewed, setHasPreviewed] = useState(false);
+  const [guideHidden, setGuideHidden] = useState(true);
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        setGuideHidden(localStorage.getItem('tile-catalogue-builder-guide-hidden-v1') === 'true');
+      } catch {
+        setGuideHidden(false);
+      }
+    });
+  }, []);
+  useEffect(() => {
+    if (preview) setHasPreviewed(true);
+  }, [preview]);
+  const setGuide = (hidden: boolean) => {
+    setGuideHidden(hidden);
+    try {
+      localStorage.setItem('tile-catalogue-builder-guide-hidden-v1', String(hidden));
+    } catch {
+      // The choice then lasts only for this visit.
+    }
+  };
   const [viewerOnly, setViewerOnly] = useState(false);
   const [printPending, setPrintPending] = useState(false);
   const [pdfStatus, setPdfStatus] = useState('');
@@ -487,6 +510,12 @@ export function CatalogueBuilder() {
           <h1>Catalogue Builder</h1>
         </div>
         <div className={styles.toolbar}>
+          {guideHidden && (
+            <button type="button" onClick={() => setGuide(false)}>
+              <CircleHelp size={17} />
+              <span>{t('catalogueBuilder.guide.show')}</span>
+            </button>
+          )}
           <button aria-label={t('catalogueBuilder.preview')} onClick={() => setPreview((value) => !value)}>
             <Eye size={17} />
             <span>{t('catalogueBuilder.preview')}</span>
@@ -508,6 +537,9 @@ export function CatalogueBuilder() {
             ×
           </button>
         </div>
+      )}
+      {!guideHidden && !viewerOnly && (
+        <BuilderGuide named={!!name.trim()} designCount={selectedProducts.length} previewed={hasPreviewed} onClose={() => setGuide(true)} />
       )}
       <section className={styles.settings}>
         <div className={styles.catalogueName}>

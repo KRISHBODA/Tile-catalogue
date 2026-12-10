@@ -136,3 +136,26 @@
 /* The ticked-designs bar: space below so its buttons do not touch the table header. */
 .workspace > .selectionBar { padding-top: 2px; padding-bottom: 18px; row-gap: 10px; align-items: center; }
 .selectionBar > strong { margin-right: 4px; }
+/* Compact rows: more designs fit on screen. Row height must match rowHeight (96) in Workspace.tsx. */
+.compact .thumb,.compact .thumbImage{width:132px;height:74px}
+.compact .table .placeholder{width:132px;height:74px;font-size:12px}
+.compact .table td{padding-block:10px}
+.compact .virtualRow td{height:96px}
+.compact .scroll{max-height:calc(100dvh - 200px)}
+.hint{margin:0;padding:0 24px 14px;color:#666;font-size:14px}
+.menu summary{display:inline-flex;align-items:center;gap:6px}
+.menu summary span{font-size:14px}
+.gettingStarted{margin:0 24px 18px;padding:16px 20px 18px;border:1px solid #e1e1e1;border-radius:12px;background:#fafafa}
+.gettingStarted>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.gettingStarted h2{margin:0;font-size:17px;font-weight:600}
+.gettingStarted>header button{border:0!important;background:transparent!important;padding:5px!important}
+.gettingStarted ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 22px}
+.gettingStarted li{display:flex;gap:12px;align-items:flex-start}
+.gettingStarted li strong{display:block;font-size:14.5px;margin-bottom:3px}.gettingStarted li em{font-style:normal;font-weight:400;color:#777}
+.gettingStarted li p{margin:0;color:#666;font-size:13.5px;line-height:1.45}
+.stepNumber{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1px solid #bbb;background:#fff;font-size:13px;font-weight:600}
+.gettingStarted li[data-done] .stepNumber{background:#111;border-color:#111;color:#fff}
+.stepActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.stepActions button,.stepLink{padding:6px 11px!important;font-size:13px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#111;text-decoration:none;display:inline-flex}
+.stepActions button:hover,.stepLink:hover{background:#eee}
+@media(max-width:900px){.gettingStarted{margin-inline:16px}}

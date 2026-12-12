@@ -12,6 +12,7 @@ import {
   Menu,
   FileText,
   Users,
+  Presentation,
 } from "lucide-react";
 import { useAuth, useTranslation } from "@/context";
 import { usePdfBasket } from "@/features/catalogue";
@@ -49,6 +50,12 @@ export function Sidebar({
       label: t("nav.clients"),
       href: APP_ROUTES.CLIENTS,
       icon: Users,
+      badge: null,
+    },
+    {
+      label: t("nav.showroom"),
+      href: APP_ROUTES.SHOWROOM,
+      icon: Presentation,
       badge: null,
     },
     {

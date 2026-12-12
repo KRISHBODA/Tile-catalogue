@@ -30,18 +30,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Authentication Guard: Disallow entering without login
+  // Public showroom links open without signing in.
+  const isPublic = path.startsWith("/s/");
+
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && !isPublic) {
       if (!isAuthenticated && path !== "/login") {
         router.replace("/login");
       } else if (isAuthenticated && path === "/login") {
         router.replace("/products");
       }
     }
-  }, [isLoading, isAuthenticated, path, router]);
+  }, [isLoading, isAuthenticated, isPublic, path, router]);
 
   // These pages fill the whole area beside the sidebar, with no grey margin around them.
-  const fullBleed = path === "/products" || path === "/clients" || path.startsWith("/catalogues");
+  const fullBleed = path === "/products" || path === "/clients" || path === "/showroom" || path.startsWith("/catalogues");
 
   const handleToggleSidebar = () => {
     if (typeof window !== "undefined" && window.innerWidth <= 900) {
@@ -58,6 +61,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       });
     }
   };
+
+  if (isPublic) return <>{children}</>;
 
   // 1. Initial Auth Loading State
   if (isLoading) {

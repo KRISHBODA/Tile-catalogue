@@ -40,7 +40,8 @@
     "pdfBasketCount": "{count} designs ready for the PDF",
     "pdfBasketCount_one": "{count} design ready for the PDF",
     "clients": "Clients",
-    "toggleMenu": "Open or close the menu"
+    "toggleMenu": "Open or close the menu",
+    "showroom": "Showroom"
   },
   "products": {
     "title": "All products",
@@ -428,7 +429,8 @@
         "title": "Add a client",
         "text": "Put a client's logo and contact details on the cover and last page."
       }
-    }
+    },
+    "viewShowroom": "Showroom ({count})"
   },
   "clients": {
     "title": "Clients",
@@ -525,5 +527,85 @@
     "deleted": "Deleted \"{name}\".",
     "deleteFailed": "This entry could not be deleted. Check your connection and sign-in, then try again.",
     "deleteTitle": "Delete catalogue?"
+  },
+  "showroom": {
+    "title": "Showroom",
+    "brand": "Our tile collection",
+    "welcomeTo": "Welcome to",
+    "welcomeText": "Explore our curated tile designs. Use the arrows or your keyboard to turn the pages, and tap a design to see it up close.",
+    "thanks": "Thank you",
+    "thanksText": "You have reached the end of the collection. Go back to the start to see it again.",
+    "backToStart": "Back to the start",
+    "search": "Search designs",
+    "filters": "Filters",
+    "ambience": "Rooms",
+    "ambienceToggle": "Choose a tile and see it in a room",
+    "autoplay": "Auto-play",
+    "pause": "Pause",
+    "loading": "Loading designs…",
+    "error": "The designs could not be loaded. Check your connection and sign in again.",
+    "empty": "There are no designs to show yet. Add designs in the Product Manager.",
+    "noMatch": "No designs match these filters.",
+    "clearFilters": "Clear filters",
+    "applyFilters": "Apply filters",
+    "page": "Page {current} of {total}",
+    "jump": "Jump to a page",
+    "designCount": "{count} designs",
+    "designCount_one": "{count} design",
+    "collection": "Collection",
+    "surface": "Surface",
+    "allCollections": "All designs",
+    "openDesign": "Open {name}",
+    "fields": {
+      "size": "Size",
+      "collection": "Collection",
+      "surface": "Surface",
+      "body": "Body",
+      "tags": "Tag",
+      "thickness": "Thickness",
+      "colours": "Colour",
+      "sort": "Sort by"
+    },
+    "sort": {
+      "latest": "Newest first",
+      "az": "A to Z",
+      "za": "Z to A"
+    },
+    "share": {
+      "button": "Share",
+      "title": "Share the showroom",
+      "note": "Links open on this browser for now. They will work for customers on any device once the server side is connected.",
+      "name": "Link name",
+      "namePlaceholder": "For example, Mehta Tiles",
+      "show": "Show",
+      "everything": "Every design",
+      "expires": "Expires",
+      "days7": "In 7 days",
+      "days30": "In 30 days",
+      "days90": "In 90 days",
+      "never": "Never",
+      "create": "Create and copy link",
+      "none": "No links yet.",
+      "untitled": "Untitled link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "qr": "QR code",
+      "revoke": "Revoke",
+      "revoked": "Revoked",
+      "expired": "Expired",
+      "until": "Until {date}",
+      "noExpiry": "Never expires",
+      "failed": "The link could not be created.",
+      "copyFailed": "The link could not be copied. Select and copy it by hand.",
+      "unavailableTitle": "This link is not available",
+      "unavailable": "It may have expired, been withdrawn, or be missing a part. Ask the sender for a new link."
+    },
+    "chooseTile": "Choose a tile",
+    "roomAlt": "Room photo with {name}",
+    "noRoom": "There is no room photo for {name} yet. Add one to this design in the Product Manager.",
+    "photoMissing": "This photo file is unavailable",
+    "scope": "Which designs to show",
+    "selectedOnly": "Selected ({count})",
+    "allDesigns": "All designs"
   }
 }

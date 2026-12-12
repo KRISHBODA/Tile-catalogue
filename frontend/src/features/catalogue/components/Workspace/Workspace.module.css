@@ -169,3 +169,5 @@
 @media(max-width:900px){.gallery .largeImage{height:calc(100dvh - 250px)}}
 /* The sort menu is only as wide as its text, with the arrow close beside it. */
 .workspace > .searchBar > select:not([multiple]){field-sizing:content;width:auto;min-width:0;flex:none;padding-inline-start:12px;padding-inline-end:34px;background-position:right 10px center}
+.workspace .showroomLink{display:inline-flex;align-items:center;gap:7px;border:1px solid #111;border-radius:6px;padding:9px 13px;color:#111;background:#fff;text-decoration:none}
+.workspace .showroomLink:hover{background:#eee}

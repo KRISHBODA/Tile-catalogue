@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ArrowDownToLine, CircleHelp, Eye, Pointer, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownToLine, ChevronLeft, CircleHelp, Eye, Pointer, LayoutTemplate, Plus, Printer, Save, Search, Trash2, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { catalogueService } from '@/services/catalogueService';
 import { useTranslation } from '@/context';
@@ -31,6 +31,9 @@ const allFacetLabels: Record<ProductFacet, string> = {
 const openingPages = Array.from({ length: 10 }, (_, index) =>
   `/catalogue-themes/endless-2026/opening-${String(index + 1).padStart(2, '0')}.jpg`,
 );
+const fullBodyPages = Array.from({ length: 10 }, (_, index) =>
+  `/catalogue-themes/fullbody-2400/story-${String(index + 1).padStart(2, '0')}.jpg`,
+);
 const technicalPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.jpg`,
 );
@@ -43,6 +46,13 @@ const storyTemplates = [
     count: openingPages.length,
     pages: openingPages,
   },
+  {
+    id: 'fullbody-2400',
+    src: fullBodyPages[0],
+    label: 'fullBodyStoryName',
+    count: fullBodyPages.length,
+    pages: fullBodyPages,
+  },
 ];
 
 const indexTemplates = [
@@ -52,6 +62,7 @@ const indexTemplates = [
 
 const designTemplates = [
   { id: 'balanced-design', label: 'balancedDesignName' },
+  { id: 'fullbody-design', label: 'fullBodyDesignName' },
 ];
 
 const layouts: Record<Section, string[]> = {
@@ -490,7 +501,7 @@ export function CatalogueBuilder() {
             </section>
   );
 
-  const renderProductPages = (product: CatalogueDesign, sample = false) => {
+  const renderProductPages = (product: CatalogueDesign, sample = false, layout: string = chosen.design) => {
             const tileFaces = product.media.filter((media) => media.role === 'tile-face');
             // The reference layout always shows two portrait face tiles. Use the real extra faces (2 and 3);
             // when a design has fewer, fill the empty slot with a different crop of face 1 (top-left / bottom-right),
@@ -518,6 +529,62 @@ export function CatalogueBuilder() {
               `Size: ${sizeSpec}`,
               `Thickness: ${thicknessSpec}`,
             ].join('\n');
+            if (layout === 'fullbody-design') {
+              // Full body layout: the tile on the left, the room photo on the right, the details underneath.
+              const unique = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+              const sizes = unique([product.size, ...(product.variants ?? []).map((item) => item.size)]).map((value) => sizeInUnit(value, lengthUnit).toUpperCase());
+              const finishes = unique([product.surface, ...(product.variants ?? []).map((item) => item.surface)]).map((value) => value.toUpperCase());
+              const thicknesses = unique([product.thickness, ...(product.variants ?? []).map((item) => item.thickness)])
+                .map((value) => thicknessInUnit(value, lengthUnit).replace(/\s+/g, ''))
+                .filter((value) => value !== '—');
+              const specs: [string, string][] = [
+                [t('catalogueBuilder.fullBody.designName'), product.name.toUpperCase()],
+                [t('catalogueBuilder.fullBody.availableSize'), sizes.join(' / ') || '—'],
+                [t('catalogueBuilder.fullBody.availableFinish'), finishes.join(' / ') || '—'],
+                [t('catalogueBuilder.fullBody.availableThickness'), thicknesses.join(' / ') || '—'],
+              ];
+              return (
+                <Fragment key={product.id}>
+                  <section id={sample ? undefined : `catalogue-product-${product.id}`} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage} ${styles.fullBodyPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'product'} data-design-layout="fullbody-design">
+                    <p className={styles.fullBodyBadge}>{t('catalogueBuilder.fullBody.full')} <span>{t('catalogueBuilder.fullBody.body')}</span></p>
+                    {logo && <img className={styles.fullBodySeal} src="/catalogue-themes/flais-book/flais-seal.png" alt="Flais Granito" />}
+                    <div className={styles.fullBodyTile}>
+                      {tileFaces[0] ? <ProductImage id={tileFaces[0].id} alt={product.name} /> : <div className={styles.missingTile}>{product.name}</div>}
+                    </div>
+                    <div className={styles.fullBodyRoom}>
+                      {roomImages[0] ? <ProductImage id={roomImages[0].id} alt={product.name} /> : <div className={styles.missingTile}>{t('catalogueBuilder.fullBody.noRoom')}</div>}
+                    </div>
+                    <dl className={styles.fullBodySpecs} data-dense={specs.some(([, value]) => value.length > 32) ? '' : undefined}>
+                      {specs.map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className={styles.fullBodyQr}>
+                      <span>
+                        <Pointer strokeWidth={1.5} aria-hidden="true" />
+                        <b>{t('catalogueBuilder.fullBody.scanLine1')}<br />{t('catalogueBuilder.fullBody.scanLine2')}</b>
+                      </span>
+                      <QRCodeSVG value={qrValue} size={144} level="M" marginSize={0} title={virtualUrl ? t('catalogueBuilder.scanVirtual') : t('catalogueBuilder.scanDetails')} />
+                    </div>
+                    <a className={styles.fullBodyRange} href="#catalogue-index" aria-label={t('catalogueBuilder.returnToIndex')}>
+                      <ChevronLeft strokeWidth={1.8} aria-hidden="true" />
+                      <span><strong>{t('catalogueBuilder.fullBody.product')}</strong>{t('catalogueBuilder.fullBody.range')}</span>
+                    </a>
+                  </section>
+                  {!sample && roomImages.slice(1).map((room) => (
+                    <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
+                      <ProductImage id={room.id} alt={product.name} />
+                      <footer className={styles.roomCaption}>
+                        <strong>{product.name}</strong>
+                      </footer>
+                    </section>
+                  ))}
+                </Fragment>
+              );
+            }
             return (
               <Fragment key={product.id}>
                 {!sample && roomImages.map((room) => (
@@ -643,7 +710,7 @@ export function CatalogueBuilder() {
         {(isIndex || isDesign) && sampleProducts.length ? (
           <LayoutThumb>
             {isDesign
-              ? renderProductPages(sampleProducts[0], true)
+              ? renderProductPages(sampleProducts[0], true, layout)
               : layout === 'tile-index'
                 ? renderTileIndexPage(0, sampleProducts.slice(0, tileIndexPageCapacity), true)
                 : renderDynamicIndexPage(0, sampleProducts, true)}

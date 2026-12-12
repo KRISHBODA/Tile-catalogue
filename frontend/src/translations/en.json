@@ -193,6 +193,21 @@
         "title": "Create the PDF",
         "text": "Press Create PDF, then Download. It is also saved in Catalogue History."
       }
+    },
+    "fullBodyStoryName": "Full Body 800 × 2400 mm · 10 story pages",
+    "fullBodyDesignName": "Full body layout",
+    "fullBody": {
+      "full": "Full",
+      "body": "Body",
+      "designName": "Design Name",
+      "availableSize": "Available Size",
+      "availableFinish": "Available Finish",
+      "availableThickness": "Available Thickness",
+      "scanLine1": "Scan & tap for",
+      "scanLine2": "360° virtual view",
+      "product": "Product",
+      "range": "Range",
+      "noRoom": "No room photo"
     }
   },
   "errors": {

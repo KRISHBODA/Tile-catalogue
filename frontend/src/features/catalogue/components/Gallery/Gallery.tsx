@@ -12,14 +12,14 @@ export function Asset({asset,large=false}:{asset:CatalogueMedia;large?:boolean})
  const [url,setUrl]=useState(''),[errorKey,setErrorKey]=useState(''),[visible,setVisible]=useState(large);const ref=useRef<HTMLSpanElement>(null);
  const {t}=useTranslation();
  useEffect(()=>{if(large||visible)return;const node=ref.current;if(!node)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect();}},{rootMargin:'300px'});observer.observe(node);return()=>observer.disconnect();},[large,visible]);
- useEffect(()=>{if(!visible&&!large)return;let active=true;catalogueService.url(asset.id).then(u=>{if(active)setUrl(u);}).catch(error=>{if(active)setErrorKey(error instanceof ApiError&&error.statusCode===401?'catalogue.mediaSignIn':error instanceof ApiError&&error.statusCode===404?'catalogue.mediaMissing':'catalogue.mediaError');});return()=>{active=false;};},[asset.id,large,visible]);
+ useEffect(()=>{if(!visible&&!large)return;let active=true;setErrorKey('');setUrl('');catalogueService.url(asset.id).then(u=>{if(active)setUrl(u);}).catch(error=>{if(active)setErrorKey(error instanceof ApiError&&error.statusCode===401?'catalogue.mediaSignIn':error instanceof ApiError&&error.statusCode===404?'catalogue.mediaMissing':'catalogue.mediaError');});return()=>{active=false;};},[asset.id,large,visible]);
  if(errorKey)return <span className={styles.mediaError} title={t(errorKey)}>{t(errorKey)}</span>;
  if(!url)return <span ref={ref} className={styles.placeholder}>{visible?t('common.loading'):null}</span>;
  return isVideo(asset)?<video src={url} controls={large} preload="metadata" playsInline className={large?styles.largeImage:styles.thumbImage}/>:<Image src={url} alt={asset.name} width={large?1600:220} height={large?1200:124} unoptimized className={large?styles.largeImage:styles.thumbImage}/>;
 }
 export function Thumb({assets,onOpen}:{assets:CatalogueMedia[];onOpen:()=>void}) {
  const {t}=useTranslation();
- return assets.length?<button type="button" className={styles.thumb} onClick={onOpen} aria-label={t('catalogue.openPhotos',{count:assets.length})}><Asset asset={assets[0]}/><span className={styles.photoCount}>{assets.length}</span></button>:<span className={styles.placeholder}><ImageOff size={20}/>{t('catalogue.noMedia')}</span>;
+ return assets.length?<button type="button" className={styles.thumb} onClick={onOpen} aria-label={t('catalogue.openPhotos',{count:assets.length})}><Asset key={assets[0].id} asset={assets[0]}/><span className={styles.photoCount}>{assets.length}</span></button>:<span className={styles.placeholder}><ImageOff size={20}/>{t('catalogue.noMedia')}</span>;
 }
 export function Gallery({assets,title,onClose}:{assets:CatalogueMedia[];title:string;onClose:()=>void}) {
  const [index,setIndex]=useState(0);const ref=useRef<HTMLDialogElement>(null);const {t}=useTranslation();

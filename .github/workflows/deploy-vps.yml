@@ -1,0 +1,53 @@
+name: Deploy to Hostinger VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and Restart on VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH to Hostinger VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 15m
+          script: |
+            set -e
+
+            # Load nvm and Node 22 (keeps system Node 20 untouched for other apps)
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+            nvm use 22
+
+            echo "==> Pulling latest code from origin/main..."
+            cd /var/www/Tile-catalogue
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "==> Building & restarting backend..."
+            cd /var/www/Tile-catalogue/backend
+            npm install --no-audit --no-fund
+            npm run build
+            pm2 restart tile-backend
+
+            echo "==> Building & restarting frontend..."
+            cd /var/www/Tile-catalogue/frontend
+            npm install --no-audit --no-fund
+            # Retry once if Next.js stops on its security upgrade reminder
+            npm run build || npm run build
+            pm2 restart tile-frontend
+
+            pm2 save
+            echo "==> Deployment complete!"

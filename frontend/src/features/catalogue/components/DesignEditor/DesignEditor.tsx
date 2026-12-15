@@ -1,4 +1,5 @@
 'use client';
+import {fitImageForUpload,MAX_IMAGE_BYTES,MAX_PREVIEW_BYTES} from '../../utils/image';
 import {useState} from 'react';
 import {Plus,Pencil,Trash2,Check,Upload} from 'lucide-react';
 import {useTranslation} from '@/context';
@@ -11,19 +12,30 @@ import {Asset,Gallery} from '../Gallery/Gallery';
 import styles from '../Workspace/Workspace.module.css';
 export function DesignEditor({design,options,onOptions,onSave,onClose}:{design:CatalogueDesign|null;options:CatalogueOption[];onOptions:(options:CatalogueOption[])=>void;onSave:(design:CatalogueDesign)=>Promise<void>;onClose:()=>void}) {
  const {t}=useTranslation();const [draft,setDraft]=useState(()=>structuredClone(design||blank()));
- const [tab,setTab]=useState('select'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[dirty,setDirty]=useState(false);
+ const [tab,setTab]=useState('select'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[dirty,setDirty]=useState(false);
  const [search,setSearch]=useState<Record<string,string>>({});const [optionEdit,setOptionEdit]=useState<{group:string;option?:CatalogueOption;value:string}|null>(null);
  const [role,setRole]=useState<MediaRole>('tile-face');const [gallery,setGallery]=useState<MediaRole|null>(null);
  const patch=(key:string,value:unknown)=>{setDraft(d=>({...d,[key]:value}));setDirty(true);};
  const close=()=>{if(!dirty||window.confirm(t('catalogue.discard')))onClose();};
  const save=async()=>{setError('');if(!valid(draft)){setError(t('catalogue.invalid'));return;}setBusy(true);try{await onSave({...draft,code:draft.code||crypto.randomUUID()});}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- const upload=async(files:File[],kind:MediaRole)=>{if(!files.length)return;setBusy(true);setError('');try{if(draft.media.length+files.length>100)throw new Error(t('catalogue.mediaLimit'));for(const file of files){const id=await catalogueService.upload(file);setDraft(d=>({...d,media:[...d.media,{id,role:kind,name:file.name}]}));setDirty(true);}}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ const upload=async(files:File[],kind:MediaRole)=>{if(!files.length)return;setBusy(true);setError('');setStatus('');const failed:string[]=[];try{if(draft.media.length+files.length>100)throw new Error(t('catalogue.mediaLimit'));
+  for(const [index,original] of files.entries()){
+   try{
+    setStatus(t('catalogue.uploadingFile',{current:index+1,total:files.length,name:original.name}));
+    if(original.type.startsWith('video/')&&original.size>50*1024*1024)throw new Error(t('catalogue.videoTooLarge'));
+    if(kind==='preview'&&original.type.startsWith('image/')&&original.size>MAX_PREVIEW_BYTES)throw new Error(t('catalogue.previewTooLarge'));
+    const file=await fitImageForUpload(original);
+    if(file.size>MAX_IMAGE_BYTES&&file.type.startsWith('image/'))throw new Error(t('catalogue.imageTooLarge'));
+    const id=await catalogueService.upload(file);setDraft(d=>({...d,media:[...d.media,{id,role:kind,name:file.name}]}));setDirty(true);
+   }catch(e){failed.push(t('catalogue.uploadFailed',{name:original.name,reason:(e as Error).message}));}
+  }
+ }catch(e){failed.push((e as Error).message);}finally{setStatus('');if(failed.length)setError(failed.join('\n'));setBusy(false);}};
  const field=(key:typeof textFields[number])=><label key={key}>{t('catalogue.fields.'+key)}{['name','code','size','collection','surface','thickness'].includes(key)?' *':''}<input value={draft[key]} maxLength={500} onChange={e=>patch(key,e.target.value)} list={groups.includes(key as never)?'options-'+key:undefined}/></label>;
  async function saveOption(remove=false,option?:CatalogueOption) {
   setError('');setBusy(true);try {const result=await catalogueService.option(remove?option!:{...optionEdit?.option,group:optionEdit!.group,value:optionEdit!.value},remove);onOptions(result);if(!remove){const updated=result.find(o=>optionEdit!.option?o.id===optionEdit!.option.id:!options.some(old=>old.id===o.id));patch(optionEdit!.group,updated?.value||optionEdit!.value);setOptionEdit(null);}}catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
- return <Dialog title={t(design?'catalogue.editDesign':'catalogue.addDesign')} onClose={close} busy={busy} footer={<><span className={styles.count}>{t(busy?'catalogue.working':'catalogue.required')}</span><button disabled={busy} onClick={close}>{t('common.cancel')}</button><button className={styles.primary} disabled={busy} onClick={save}>{t('catalogue.saveDesign')}</button></>}>
- {error&&<div role="alert" className={styles.error}>{error}</div>}
+ return <Dialog title={t(design?'catalogue.editDesign':'catalogue.addDesign')} onClose={close} busy={busy} footer={<><span className={error?`${styles.count} ${styles.footerError}`:styles.count} role={error?'alert':undefined}>{error?error.split('\n')[0]:status||t(busy?'catalogue.working':'catalogue.required')}</span><button disabled={busy} onClick={close}>{t('common.cancel')}</button><button className={styles.primary} disabled={busy} onClick={save}>{t('catalogue.saveDesign')}</button></>}>
+ {error&&<div role="alert" className={styles.error} style={{whiteSpace:'pre-line'}}>{error}</div>}
  <div role="tablist" className={styles.tabs}>{['select','details','variants','media','extra'].map(k=><button key={k} role="tab" aria-selected={tab===k} onClick={()=>setTab(k)}>{t('catalogue.tabs.'+k)}</button>)}</div>
  {groups.map(group=><datalist id={'options-'+group} key={group}>{options.filter(o=>o.group===group).map(o=><option key={o.id} value={o.value}/>)}</datalist>)}
  {tab==='select'&&<>

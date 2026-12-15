@@ -456,7 +456,12 @@
     "missingMedia": "{count} linked file(s) no longer exist on the server, so this change can't be saved as is:",
     "missingMediaAsk": "Remove these broken links from the designs and continue? The files are already gone, so nothing usable is lost.",
     "missingItem": "{design} · {role} · {file}",
-    "removeBroken": "Remove broken links and continue"
+    "removeBroken": "Remove broken links and continue",
+    "uploadingFile": "Uploading {current} of {total}: {name}",
+    "uploadFailed": "Could not upload {name}: {reason}",
+    "imageTooLarge": "This image is still over 10 MB after compression. Please use a smaller image.",
+    "videoTooLarge": "Videos can be up to 50 MB.",
+    "previewTooLarge": "Preview photos can be up to 20 MB. Please choose a smaller file."
   },
   "clients": {
     "title": "Clients",

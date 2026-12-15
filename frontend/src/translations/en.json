@@ -208,6 +208,13 @@
       "product": "Product",
       "range": "Range",
       "noRoom": "No room photo"
+    },
+    "masterStoryName": "Master 600 × 1200 mm · 4 opening pages",
+    "darkPanelDesignName": "Dark panel layout",
+    "darkPanel": {
+      "finish": "Finish",
+      "its": "It's",
+      "different": "Different"
     }
   },
   "errors": {
@@ -304,7 +311,7 @@
     "emptyHelp": "Add a design or import a folder to build your saved library.",
     "importTitle": "Import designs",
     "folderHelp": "Folder layout: surface / design name / face images. Use preview, live_photo, live_video, channel, closeup or 360 subfolders to keep media separate. Review detected designs before importing. Chosen specifications apply to new designs.",
-    "importLimit": "Up to 100 designs, 500 files and 200 MB unpacked per import; ZIP files up to 100 MB. PDF and HEIC conversion are not supported.",
+    "importLimit": "Folders and loose files can be any size and are saved in batches of 100 designs. ZIP files: up to 100 MB, 200 MB unpacked and 500 files. PDF and HEIC conversion are not supported.",
     "duplicates": "Existing designs",
     "skipExisting": "Skip existing designs",
     "appendMedia": "Append media to existing designs",
@@ -445,7 +452,11 @@
         "text": "Put a client's logo and contact details on the cover and last page."
       }
     },
-    "viewShowroom": "Showroom ({count})"
+    "viewShowroom": "Showroom ({count})",
+    "missingMedia": "{count} linked file(s) no longer exist on the server, so this change can't be saved as is:",
+    "missingMediaAsk": "Remove these broken links from the designs and continue? The files are already gone, so nothing usable is lost.",
+    "missingItem": "{design} · {role} · {file}",
+    "removeBroken": "Remove broken links and continue"
   },
   "clients": {
     "title": "Clients",

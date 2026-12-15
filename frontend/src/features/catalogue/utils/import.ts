@@ -26,22 +26,23 @@ const supported = /\.(png|jpe?g|webp|mp4|webm)$/i;
 
 export async function prepareImport(files: File[]): Promise<{ items: ImportItem[]; ignored: number }> {
   const entries: { path: string; file: File }[] = [];
-  let total = 0;
+  // Only ZIP contents are unpacked into memory, so only they are capped. Folders and loose files are streamed from disk one by one.
+  let zipTotal = 0;
+  let zipCount = 0;
   let ignored = 0;
 
   for (const file of files) {
     if (/\.zip$/i.test(file.name)) {
       if (file.size > 100 * 1024 * 1024) throw new Error('IMPORT_LIMIT');
-      let count = 0;
       const data = unzipSync(new Uint8Array(await file.arrayBuffer()), {
         filter(info: { name: string; originalSize: number }) {
           if (!supported.test(info.name) || info.name.includes('__MACOSX/')) {
             if (!info.name.endsWith('/')) ignored++;
             return false;
           }
-          total += info.originalSize;
-          count++;
-          if (count > 500 || total > 200 * 1024 * 1024 || info.originalSize > 50 * 1024 * 1024) {
+          zipTotal += info.originalSize;
+          zipCount++;
+          if (zipCount > 500 || zipTotal > 200 * 1024 * 1024 || info.originalSize > 50 * 1024 * 1024) {
             throw new Error('IMPORT_LIMIT');
           }
           return true;
@@ -55,14 +56,11 @@ export async function prepareImport(files: File[]): Promise<{ items: ImportItem[
         });
       }
     } else if (supported.test(file.name)) {
-      total += file.size;
       entries.push({ path: file.webkitRelativePath || file.name, file });
     } else {
       ignored++;
     }
   }
-
-  if (entries.length > 500 || total > 200 * 1024 * 1024) throw new Error('IMPORT_LIMIT');
 
   const grouped = new Map<string, ImportItem>();
   for (const { path, file } of entries) {

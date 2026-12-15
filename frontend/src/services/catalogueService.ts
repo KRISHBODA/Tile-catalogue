@@ -67,6 +67,12 @@ export const catalogueService={
    return result.id;
  },
  blob:mediaResponse,
+ // Which of these media ids have no file on the server any more (a 404 on its info endpoint).
+ async missingMedia(ids:string[]) {
+   const missing:string[]=[];
+   for(const id of ids){try{await apiClient.get(base+'/media/'+encodeURIComponent(id)+'/info');}catch(e){if((e as {statusCode?:number}).statusCode===404)missing.push(id);else throw e;}}
+   return missing;
+ },
  async clearCache() { prefetched.clear();catalogueService.clearMedia();if(typeof window!=='undefined'&&'caches' in window)await caches.delete(mediaCacheName).catch(()=>false); },
  url(id:string) { if(!blobs.has(id)) blobs.set(id,mediaResponse(id).then(blob=>URL.createObjectURL(blob)).catch(e=>{blobs.delete(id);throw e;}));return blobs.get(id)!; },
  clearMedia() { blobs.forEach(p=>void p.then(URL.revokeObjectURL).catch(()=>{}));blobs.clear(); },

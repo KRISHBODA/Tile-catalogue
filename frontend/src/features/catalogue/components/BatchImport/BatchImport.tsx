@@ -9,7 +9,7 @@ import {Dialog} from '../Workspace/Dialog';
 import styles from '../Workspace/Workspace.module.css';
 export function BatchImport({designs,options,onSaved,onClose}:{designs:CatalogueDesign[];options:CatalogueOption[];onSaved:(d:CatalogueDesign[])=>void;onClose:()=>void}) {
  const {t}=useTranslation();const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(blank),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
- async function stage(files:File[]) {setBusy(true);setError('');try{const r=await prepareImport(files);if(r.items.length>100)throw new Error('IMPORT_LIMIT');setItems(r.items);setIgnored(r.ignored);}catch(e){setError((e as Error).message==='IMPORT_LIMIT'?t('catalogue.importLimit'):(e as Error).message);}finally{setBusy(false);}}
+ async function stage(files:File[]) {setBusy(true);setError('');try{const r=await prepareImport(files);setItems(r.items);setIgnored(r.ignored);}catch(e){setError((e as Error).message==='IMPORT_LIMIT'?t('catalogue.importLimit'):(e as Error).message);}finally{setBusy(false);}}
  const existing=(name:string)=>designs.find(d=>d.name.toLowerCase()===name.toLowerCase());
  async function run() {setBusy(true);setError('');try {
   if(!valid({...defaults,name:'import',code:'import'}))throw new Error(t('catalogue.invalid'));
@@ -21,7 +21,10 @@ export function BatchImport({designs,options,onSaved,onClose}:{designs:Catalogue
    pending.push(d);
   }
   if(!pending.length){setProgress(t('catalogue.allSkipped'));return;}
-  const saved=await catalogueService.save(pending);onSaved(saved);setProgress(t('catalogue.importComplete',{count:saved.length}));setItems([]);
+  const saved:CatalogueDesign[]=[];
+  // The server accepts up to 100 designs per save, so a big import is saved in batches.
+  for(let from=0;from<pending.length;from+=100){const part=await catalogueService.save(pending.slice(from,from+100));saved.push(...part);onSaved(part);}
+  setProgress(t('catalogue.importComplete',{count:saved.length}));setItems([]);
  }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <Dialog title={t('catalogue.importTitle')} onClose={onClose} busy={busy} footer={<><span className={styles.count}>{progress}</span><button disabled={busy} onClick={onClose}>{t('common.close')}</button><button className={styles.primary} disabled={busy||!items.length} onClick={()=>void run()}>{t('catalogue.importNow')}</button></>}>
  {error&&<div role="alert" className={styles.error}>{error}</div>}<p>{t('catalogue.folderHelp')}</p><p className={styles.subtle}>{t('catalogue.importLimit')}</p>

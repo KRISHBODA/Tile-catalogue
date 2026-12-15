@@ -34,6 +34,9 @@ const openingPages = Array.from({ length: 10 }, (_, index) =>
 const fullBodyPages = Array.from({ length: 10 }, (_, index) =>
   `/catalogue-themes/fullbody-2400/story-${String(index + 1).padStart(2, '0')}.jpg`,
 );
+const masterPages = Array.from({ length: 4 }, (_, index) =>
+  `/catalogue-themes/master-600x1200/story-${String(index + 1).padStart(2, '0')}.jpg`,
+);
 const technicalPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.jpg`,
 );
@@ -45,6 +48,8 @@ const storyTemplates = [
     label: 'endlessStoryName',
     count: openingPages.length,
     pages: openingPages,
+    portraitFirst: true,
+    clientLogoOnCover: true,
   },
   {
     id: 'fullbody-2400',
@@ -52,6 +57,18 @@ const storyTemplates = [
     label: 'fullBodyStoryName',
     count: fullBodyPages.length,
     pages: fullBodyPages,
+    portraitFirst: true,
+    clientLogoOnCover: true,
+  },
+  {
+    // Every page is landscape, and the cover already carries the Flais logo where a client logo would go.
+    id: 'master-600x1200',
+    src: masterPages[0],
+    label: 'masterStoryName',
+    count: masterPages.length,
+    pages: masterPages,
+    portraitFirst: false,
+    clientLogoOnCover: false,
   },
 ];
 
@@ -63,6 +80,7 @@ const indexTemplates = [
 const designTemplates = [
   { id: 'balanced-design', label: 'balancedDesignName' },
   { id: 'fullbody-design', label: 'fullBodyDesignName' },
+  { id: 'darkpanel-design', label: 'darkPanelDesignName' },
 ];
 
 const layouts: Record<Section, string[]> = {
@@ -529,6 +547,65 @@ export function CatalogueBuilder() {
               `Size: ${sizeSpec}`,
               `Thickness: ${thicknessSpec}`,
             ].join('\n');
+            if (layout === 'darkpanel-design') {
+              // Dark two-panel layout: five tile faces on the left, the room photo in a rounded frame on the right.
+              const faceSlots: { media: CatalogueMedia; crop?: string }[] = tileFaces[0] ? [
+                { media: tileFaces[0] },
+                ...(['a', 'b', 'c', 'd'] as const).map((crop, index) => (tileFaces[index + 1] ? { media: tileFaces[index + 1] } : { media: tileFaces[0], crop })),
+              ] : [];
+              const specs: [string, string][] = [
+                [t('catalogue.fields.size'), sizeSpec],
+                [t('catalogueBuilder.darkPanel.finish'), surfaceValue],
+                [t('catalogueBuilder.thicknessSpecLabel'), thicknessSpec],
+              ];
+              return (
+                <Fragment key={product.id}>
+                  {!sample && roomImages.map((room) => (
+                    <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
+                      <ProductImage id={room.id} alt={product.name} />
+                      <footer className={styles.roomCaption}>
+                        <strong>{product.name}</strong>
+                      </footer>
+                    </section>
+                  ))}
+                  <section id={sample ? undefined : `catalogue-product-${product.id}`} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage} ${styles.darkPanelPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'product'} data-design-layout="darkpanel-design">
+                    <i className={styles.dpDivider} aria-hidden="true" />
+                    <div className={styles.dpTiles}>
+                      {faceSlots.length > 0 ? faceSlots.map((slot, index) => (
+                        <figure key={`${slot.media.id}-${index}`} data-crop={slot.crop}>
+                          <ProductImage id={slot.media.id} alt={`${product.name} ${index + 1}`} />
+                        </figure>
+                      )) : <div className={styles.missingTile}>{product.name}</div>}
+                    </div>
+                    <p className={styles.dpCollection}><strong>{collectionName || surfaceValue}</strong><span>{t('catalogueBuilder.collectionLabel')}</span></p>
+                    <a className={styles.dpReturn} href="#catalogue-index" aria-label={t('catalogueBuilder.returnToIndex')}>
+                      <Pointer strokeWidth={1.5} aria-hidden="true" />
+                      <span><span>{t('catalogueBuilder.returnToLabel')}</span><strong>{t('catalogueBuilder.indexLabel')}</strong></span>
+                    </a>
+                    <h2 className={styles.dpName}>{product.name}</h2>
+                    {tileFaces.length > 1 && (
+                      <p className={styles.dpFaces}><i aria-hidden="true" /><span>{t('catalogueBuilder.randomFaceCount', { count: String(tileFaces.length).padStart(2, '0') })}</span></p>
+                    )}
+                    <dl className={styles.dpSpecs}>
+                      {specs.map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className={styles.dpFrame} aria-hidden="true" />
+                    {logo && <img className={styles.dpLogo} src="/catalogue-themes/dark-panel/flais-wordmark-white.png" alt="Flais Granito" />}
+                    <div className={styles.dpRoom}>
+                      {roomImages[0] ? <ProductImage id={roomImages[0].id} alt={product.name} /> : <div className={styles.missingTile}>{t('catalogueBuilder.fullBody.noRoom')}</div>}
+                    </div>
+                    {logo && <img className={styles.dpSeal} src="/catalogue-themes/dark-panel/flais-seal-white.png" alt="" />}
+                    <p className={styles.dpDifferent}><span>{t('catalogueBuilder.darkPanel.its')}</span><strong>{t('catalogueBuilder.darkPanel.different')}</strong></p>
+                    <p className={styles.dpWebsite}>{t('catalogueBuilder.website')}</p>
+                  </section>
+                </Fragment>
+              );
+            }
             if (layout === 'fullbody-design') {
               // Full body layout: the tile on the left, the room photo on the right, the details underneath.
               const unique = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))];
@@ -732,7 +809,7 @@ export function CatalogueBuilder() {
           </div>
         ) : (
           <img
-            className={`${styles.templateThumb} ${isStory ? styles.storyThumb : section === 'technical' ? styles.technicalThumb : styles.indexThumb}`}
+            className={`${styles.templateThumb} ${isStory ? `${styles.storyThumb} ${template?.portraitFirst === false ? styles.storyThumbWide : ''}` : section === 'technical' ? styles.technicalThumb : styles.indexThumb}`}
             src={image}
             alt={label}
           />
@@ -959,13 +1036,13 @@ export function CatalogueBuilder() {
           {remarks && <p className={styles.previewRemark} data-print-remark>{remarks}</p>}
           {activeStoryPages.map((src, index) => (
             <section
-              className={`${styles.cataloguePage} ${index === 0 ? styles.portraitPage : styles.landscapePage}`}
+              className={`${styles.cataloguePage} ${index === 0 && activeStory?.portraitFirst ? styles.portraitPage : styles.landscapePage}`}
               data-catalogue-page
               key={src}
               aria-label={t('catalogueBuilder.storyPageNumber', { number: index + 1 })}
             >
               <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.storyPageNumber', { number: index + 1 })} />
-              {index === 0 && coverLogoId && <ClientLogo id={coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
+              {index === 0 && activeStory?.clientLogoOnCover && coverLogoId && <ClientLogo id={coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
             </section>
           ))}
           {isTileIndex && indexPages.map(({ page, products: pageProducts }) => renderTileIndexPage(page, pageProducts))}

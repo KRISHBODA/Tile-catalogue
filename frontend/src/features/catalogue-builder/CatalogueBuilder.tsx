@@ -37,6 +37,11 @@ const fullBodyPages = Array.from({ length: 10 }, (_, index) =>
 const masterPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/master-600x1200/story-${String(index + 1).padStart(2, '0')}.jpg`,
 );
+// Collection story pages rendered from the supplied PDFs: a portrait cover followed by landscape pages.
+const collectionStory = (id: string, label: string, count: number) => {
+  const pages = Array.from({ length: count }, (_, index) => `/catalogue-themes/${id}/story-${String(index + 1).padStart(2, '0')}.jpg`);
+  return { id, src: pages[0], label, count, pages, portraitFirst: true, clientLogoOnCover: true };
+};
 const technicalPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.jpg`,
 );
@@ -70,6 +75,11 @@ const storyTemplates = [
     portraitFirst: false,
     clientLogoOnCover: false,
   },
+  collectionStory('fabrela-2400', 'fabrelaStoryName', 9),
+  collectionStory('cosmostone-2400', 'cosmostoneStoryName', 7),
+  collectionStory('marmoris-2400', 'marmorisStoryName', 7),
+  collectionStory('ravello-2400', 'ravelloStoryName', 7),
+  collectionStory('venezia-2400', 'veneziaStoryName', 7),
 ];
 
 const indexTemplates = [

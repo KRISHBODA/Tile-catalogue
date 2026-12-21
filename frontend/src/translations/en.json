@@ -215,7 +215,12 @@
       "finish": "Finish",
       "its": "It's",
       "different": "Different"
-    }
+    },
+    "fabrelaStoryName": "Fabrela Colour Body 800 × 2400 mm · 9 story pages",
+    "cosmostoneStoryName": "Cosmostone Full Body 800 × 2400 mm · 7 story pages",
+    "marmorisStoryName": "Marmoris Full Body 800 × 2400 mm · 7 story pages",
+    "ravelloStoryName": "Ravello Full Body 800 × 2400 mm · 7 story pages",
+    "veneziaStoryName": "Venezia Full Body 800 × 2400 mm · 7 story pages"
   },
   "errors": {
     "generic": "An unexpected error occurred.",

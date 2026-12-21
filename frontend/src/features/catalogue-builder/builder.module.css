@@ -274,3 +274,7 @@
 .dpDifferent span{font-size:1.35cqw;font-weight:800}
 .dpDifferent strong{padding:.05cqw .25cqw .1cqw;margin-top:.1cqw;background:#fff;color:#1d1d1b;font-size:1.4cqw;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
 .dpWebsite{position:absolute;right:5.8cqw;top:66.8cqw;margin:0;font-size:1.05cqw;font-weight:300}
+
+/* Six across: the tile grid page with wide boxes, spanning the same width. */
+.tileIndexGrid.sixAcross{grid-template-columns:repeat(6,13.7cqw);grid-auto-rows:10.9cqw}
+.sixAcross .tileIndexSwatch{height:5.8cqw}

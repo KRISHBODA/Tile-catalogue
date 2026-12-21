@@ -220,7 +220,8 @@
     "cosmostoneStoryName": "Cosmostone Full Body 800 × 2400 mm · 7 story pages",
     "marmorisStoryName": "Marmoris Full Body 800 × 2400 mm · 7 story pages",
     "ravelloStoryName": "Ravello Full Body 800 × 2400 mm · 7 story pages",
-    "veneziaStoryName": "Venezia Full Body 800 × 2400 mm · 7 story pages"
+    "veneziaStoryName": "Venezia Full Body 800 × 2400 mm · 7 story pages",
+    "framedIndexName": "6 per row"
   },
   "errors": {
     "generic": "An unexpected error occurred.",

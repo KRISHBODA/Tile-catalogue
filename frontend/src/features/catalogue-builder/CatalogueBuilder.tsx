@@ -82,9 +82,12 @@ const storyTemplates = [
   collectionStory('venezia-2400', 'veneziaStoryName', 7),
 ];
 
+// Wide tile index: the tile grid page with landscape boxes, 6 across and 4 rows; more designs continue on the next page.
+const framedIndexPageCapacity = 24;
 const indexTemplates = [
   { id: 'tile-index', label: 'tileIndexName' },
   { id: 'round-index', label: 'roundIndexName' },
+  { id: 'framed-index', label: 'framedIndexName' },
 ];
 
 const designTemplates = [
@@ -330,7 +333,8 @@ export function CatalogueBuilder() {
   const activeStory = storyTemplates.find((template) => template.id === chosen.story);
   const activeStoryPages = activeStory?.pages ?? [];
   const isTileIndex = chosen.index === 'tile-index';
-  const perIndexPage = isTileIndex ? tileIndexPageCapacity : indexPageCapacity;
+  const isFramedIndex = chosen.index === 'framed-index';
+  const perIndexPage = isTileIndex ? tileIndexPageCapacity : isFramedIndex ? framedIndexPageCapacity : indexPageCapacity;
   const indexPageCount = includeIndex ? Math.ceil(selectedProducts.length / perIndexPage) : 0;
   const indexPages = Array.from({ length: indexPageCount }, (_, index) => ({
     page: index,
@@ -468,17 +472,17 @@ export function CatalogueBuilder() {
   // Layout cards preview the real pages with this catalogue's designs, or the library's first designs when none are chosen yet.
   const sampleProducts = (selectedProducts.length ? selectedProducts : products).slice(0, indexPageCapacity);
 
-  const renderTileIndexPage = (page: number, pageProducts: CatalogueDesign[], sample = false) => {
+  const renderTileIndexPage = (page: number, pageProducts: CatalogueDesign[], sample = false, layout: string = chosen.index) => {
             const collections = [...new Set(pageProducts.map((product) => product.collection.trim()).filter(Boolean))];
             const singleCollection = collections.length === 1 ? collections[0] : '';
             return (
-              <section id={page === 0 && !sample ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.tileIndexPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'index'} data-index-layout={chosen.index} key={`index-${page}`}>
+              <section id={page === 0 && !sample ? 'catalogue-index' : undefined} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.tileIndexPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'index'} data-index-layout={layout} key={`index-${page}`}>
                 <div className={styles.tileIndexTitle}>
                   <strong>{singleCollection || name || t('catalogueBuilder.indexTitle')}</strong>
                   {singleCollection && <span>{t('catalogueBuilder.collectionLabel')}</span>}
                 </div>
                 <img className={styles.tileIndexLogo} src="/catalogue-themes/endless-2026/flais-wordmark.png" alt="Flais Granito — The Architectural Surfaces" />
-                <div className={styles.tileIndexGrid}>
+                <div className={layout === 'framed-index' ? `${styles.tileIndexGrid} ${styles.sixAcross}` : styles.tileIndexGrid}>
                   {pageProducts.map((product) => {
                     const face = product.media.find((media) => media.role === 'tile-face');
                     return (
@@ -800,7 +804,9 @@ export function CatalogueBuilder() {
               ? renderProductPages(sampleProducts[0], true, layout)
               : layout === 'tile-index'
                 ? renderTileIndexPage(0, sampleProducts.slice(0, tileIndexPageCapacity), true)
-                : renderDynamicIndexPage(0, sampleProducts, true)}
+                : layout === 'framed-index'
+                  ? renderTileIndexPage(0, sampleProducts.slice(0, framedIndexPageCapacity), true, 'framed-index')
+                  : renderDynamicIndexPage(0, sampleProducts, true)}
           </LayoutThumb>
         ) : isIndex ? (
           <div className={`${styles.indexTemplateThumb} ${styles.templateThumb} ${layout === 'tile-index' ? styles.tileIndexThumb : ''}`} aria-hidden="true">
@@ -1055,8 +1061,8 @@ export function CatalogueBuilder() {
               {index === 0 && activeStory?.clientLogoOnCover && coverLogoId && <ClientLogo id={coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
             </section>
           ))}
-          {isTileIndex && indexPages.map(({ page, products: pageProducts }) => renderTileIndexPage(page, pageProducts))}
-          {!isTileIndex && indexPages.map(({ page, products: pageProducts }) => renderDynamicIndexPage(page, pageProducts))}
+          {(isTileIndex || isFramedIndex) && indexPages.map(({ page, products: pageProducts }) => renderTileIndexPage(page, pageProducts))}
+          {!isTileIndex && !isFramedIndex && indexPages.map(({ page, products: pageProducts }) => renderDynamicIndexPage(page, pageProducts))}
           {selectedProducts.map((product) => renderProductPages(product))}
           {includeTechnical && technicalPages.map((src, index) => (
             <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.technicalPage}`} data-catalogue-page key={src}>

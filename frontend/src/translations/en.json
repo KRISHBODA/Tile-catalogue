@@ -210,6 +210,13 @@
       "noRoom": "No room photo"
     },
     "masterStoryName": "Master 600 × 1200 mm · 4 opening pages",
+    "hangingDesignName": "Hanging tile layout",
+    "hanging": {
+      "designName": "Design Name",
+      "body": "Body",
+      "finish": "Finish",
+      "thickness": "Thickness"
+    },
     "darkPanelDesignName": "Dark panel layout",
     "darkPanel": {
       "finish": "Finish",
@@ -221,6 +228,8 @@
     "marmorisStoryName": "Marmoris Full Body 800 × 2400 mm · 7 story pages",
     "ravelloStoryName": "Ravello Full Body 800 × 2400 mm · 7 story pages",
     "veneziaStoryName": "Venezia Full Body 800 × 2400 mm · 7 story pages",
+    "glassStoryName": "Glass Collection 800 × 1600 mm · 4 story pages",
+    "extraMaxStoryName": "Extra Max 1200 × 2400 mm · 9 story pages",
     "framedIndexName": "6 per row"
   },
   "errors": {

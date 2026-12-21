@@ -38,9 +38,10 @@ const masterPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/master-600x1200/story-${String(index + 1).padStart(2, '0')}.jpg`,
 );
 // Collection story pages rendered from the supplied PDFs: a portrait cover followed by landscape pages.
-const collectionStory = (id: string, label: string, count: number) => {
+// lightCover: the cover is white, so a client's coloured logo is used there instead of the white one.
+const collectionStory = (id: string, label: string, count: number, lightCover = false) => {
   const pages = Array.from({ length: count }, (_, index) => `/catalogue-themes/${id}/story-${String(index + 1).padStart(2, '0')}.jpg`);
-  return { id, src: pages[0], label, count, pages, portraitFirst: true, clientLogoOnCover: true };
+  return { id, src: pages[0], label, count, pages, portraitFirst: true, clientLogoOnCover: true, lightCover };
 };
 const technicalPages = Array.from({ length: 4 }, (_, index) =>
   `/catalogue-themes/endless-2026/technical-${String(index + 1).padStart(2, '0')}.jpg`,
@@ -80,6 +81,8 @@ const storyTemplates = [
   collectionStory('marmoris-2400', 'marmorisStoryName', 7),
   collectionStory('ravello-2400', 'ravelloStoryName', 7),
   collectionStory('venezia-2400', 'veneziaStoryName', 7),
+  collectionStory('glass-1600', 'glassStoryName', 4, true),
+  collectionStory('extramax-2400', 'extraMaxStoryName', 9),
 ];
 
 // Wide tile index: the tile grid page with landscape boxes, 6 across and 4 rows; more designs continue on the next page.
@@ -94,6 +97,7 @@ const designTemplates = [
   { id: 'balanced-design', label: 'balancedDesignName' },
   { id: 'fullbody-design', label: 'fullBodyDesignName' },
   { id: 'darkpanel-design', label: 'darkPanelDesignName' },
+  { id: 'hanging-design', label: 'hangingDesignName' },
 ];
 
 const layouts: Record<Section, string[]> = {
@@ -620,6 +624,63 @@ export function CatalogueBuilder() {
                 </Fragment>
               );
             }
+            if (layout === 'hanging-design') {
+              // Hanging layout: one large tile and two more faces standing on a floor line, with the details beside them.
+              const [width, height] = sizeValue.match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+              // The tiles hang upright in their real proportion; 1:2 when the size is unknown.
+              const ratio = width && height ? Math.min(width, height) / Math.max(width, height) : 0.5;
+              const hangStyle = { '--ratio': ratio } as CSSProperties;
+              const hungTiles = tileFaces[0] ? [{ media: tileFaces[0], crop: undefined }, ...randomSlots] : [];
+              const specs: [string, string][] = [
+                [t('catalogueBuilder.hanging.designName'), product.name],
+                [t('catalogueBuilder.hanging.body'), product.body || '—'],
+                [t('catalogueBuilder.hanging.finish'), surfaceValue],
+                [t('catalogueBuilder.hanging.thickness'), thicknessSpec.replace(/\s+/g, '')],
+              ];
+              return (
+                <Fragment key={product.id}>
+                  {!sample && roomImages.map((room) => (
+                    <section className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.roomPage}`} data-catalogue-page data-page-type="room" key={room.id}>
+                      <ProductImage id={room.id} alt={product.name} />
+                      <footer className={styles.roomCaption}>
+                        <strong>{product.name}</strong>
+                      </footer>
+                    </section>
+                  ))}
+                  <section id={sample ? undefined : `catalogue-product-${product.id}`} className={`${styles.cataloguePage} ${styles.landscapePage} ${styles.productPage} ${styles.hangingPage}`} data-catalogue-page={sample ? undefined : ''} data-page-type={sample ? undefined : 'product'} data-design-layout="hanging-design" style={hangStyle}>
+                    <i className={styles.hangFloor} aria-hidden="true" />
+                    {hungTiles.length > 0 ? hungTiles.map((slot, index) => (
+                      <div className={styles.hangTile} key={`${slot.media.id}-${index}`}>
+                        <i aria-hidden="true" /><i aria-hidden="true" />
+                        <figure data-crop={slot.crop}>
+                          <ProductImage id={slot.media.id} alt={`${product.name} ${index + 1}`} />
+                        </figure>
+                      </div>
+                    )) : <div className={styles.hangTile}><div className={styles.missingTile}>{product.name}</div></div>}
+                    <dl className={styles.hangSpecs}>
+                      {specs.map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label} :</dt>
+                          <dd>{value.toUpperCase()}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {logo && (
+                      <a className={styles.hangLogo} href="#catalogue-index" aria-label={t('catalogueBuilder.returnToIndex')}>
+                        <img src="/catalogue-themes/hanging/flais-logo.png" alt="Flais Granito" />
+                      </a>
+                    )}
+                    {sizeValue !== '—' && (
+                      <div className={styles.hangStamp}>
+                        <img src="/catalogue-themes/hanging/stamp-ring.png" alt="" />
+                        {/* "1200X" on one line, "2400MM" under it, as in the reference stamp. */}
+                        <p>{sizeSpec.toUpperCase().split(/(?<=X)/).map((line) => <span key={line}>{line.trim()}</span>)}</p>
+                      </div>
+                    )}
+                  </section>
+                </Fragment>
+              );
+            }
             if (layout === 'fullbody-design') {
               // Full body layout: the tile on the left, the room photo on the right, the details underneath.
               const unique = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))];
@@ -1058,7 +1119,7 @@ export function CatalogueBuilder() {
               aria-label={t('catalogueBuilder.storyPageNumber', { number: index + 1 })}
             >
               <img className={styles.fullPageArtwork} src={src} alt={t('catalogueBuilder.storyPageNumber', { number: index + 1 })} />
-              {index === 0 && activeStory?.clientLogoOnCover && coverLogoId && <ClientLogo id={coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
+              {index === 0 && activeStory?.clientLogoOnCover && coverLogoId && <ClientLogo id={'lightCover' in activeStory && activeStory.lightCover ? selectedClient?.logoId || coverLogoId : coverLogoId} alt={selectedClient?.name ?? ''} className={styles.clientCoverLogo} />}
             </section>
           ))}
           {(isTileIndex || isFramedIndex) && indexPages.map(({ page, products: pageProducts }) => renderTileIndexPage(page, pageProducts))}

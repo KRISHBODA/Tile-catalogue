@@ -278,3 +278,30 @@
 /* Six across: the tile grid page with wide boxes, spanning the same width. */
 .tileIndexGrid.sixAcross{grid-template-columns:repeat(6,13.7cqw);grid-auto-rows:10.9cqw}
 .sixAcross .tileIndexSwatch{height:5.8cqw}
+
+/* Hanging tile layout: measurements follow the reference page (1308px wide = 100cqw). */
+.hangingPage{background:#d9d9d9;color:#171717}
+.hangFloor{position:absolute;left:0;right:0;top:65.75cqw;height:.34cqw;background:#999}
+.hangTile{--w:13.07cqw;--h:25.99cqw;--x:50.65cqw;--peg:.46cqw;--reach:1cqw;position:absolute;left:var(--x);bottom:5.66cqw;width:min(var(--w),var(--h) * var(--ratio));aspect-ratio:var(--ratio);transform:translateX(-50%)}
+.hangTile:nth-of-type(1){--w:28.67cqw;--h:57.19cqw;--x:24.04cqw;--peg:.92cqw;--reach:2.22cqw;bottom:6.88cqw}
+.hangTile:nth-of-type(3){--x:67.24cqw}
+.hangTile>i{position:absolute;top:calc(-1 * var(--reach));bottom:calc(-1 * var(--reach));left:18.4%;width:var(--peg);background:#161616}
+.hangTile>i:nth-of-type(2){left:auto;right:18.4%}
+.hangTile>figure,.hangTile>div{position:absolute;inset:0;margin:0;overflow:hidden;background:#fff}
+.hangTile figure>img,.hangTile figure>[data-print-image]{display:block;width:100%;height:100%;object-fit:cover}
+.hangTile figure[data-crop]>img,.hangTile figure[data-crop]>[data-print-image]{transform:scale(1.5)}
+.hangTile figure[data-crop="a"]>img,.hangTile figure[data-crop="a"]>[data-print-image]{transform-origin:top left}
+.hangTile figure[data-crop="b"]>img,.hangTile figure[data-crop="b"]>[data-print-image]{transform-origin:bottom right}
+.hangSpecs{position:absolute;left:43.8cqw;top:6.2cqw;width:32cqw;margin:0}
+.hangSpecs>div{height:7.75cqw}
+.hangSpecs>div:first-child{height:auto;min-height:8.5cqw}
+.hangSpecs dt{font-size:1.68cqw;line-height:1.9cqw}
+.hangSpecs dt::after{content:"";display:block;width:1.45cqw;height:1px;margin:.3cqw 0 .45cqw;background:currentColor}
+.hangSpecs dd{margin:0;font-size:1.53cqw;font-weight:700;line-height:2cqw;overflow-wrap:anywhere}
+.hangSpecs>div:first-child dd{font-size:2.37cqw;line-height:2.8cqw}
+.hangLogo{position:absolute;left:79.05cqw;top:6.35cqw;width:15.14cqw}
+.hangLogo img{display:block;width:100%}
+.hangStamp{position:absolute;left:82.11cqw;top:50.92cqw;width:12.54cqw;height:12.54cqw}
+.hangStamp img{display:block;width:100%;height:100%}
+.hangStamp p{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;color:#555;font-size:2cqw;font-weight:700;line-height:1.05;transform:rotate(-17deg)}
+.productPage .hangStamp p,.productPage .hangStamp p *{font-family:"Times New Roman",Georgia,serif!important}

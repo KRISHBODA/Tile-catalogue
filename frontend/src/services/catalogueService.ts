@@ -49,6 +49,47 @@ function prefetch(key:'list'|'options',load:()=>Promise<unknown>) {
 }
 const loadList=()=>apiClient.get<CatalogueDesign[]>(base);
 const loadOptions=()=>apiClient.get<CatalogueOption[]>(base+'/options');
+const maxImageUploadBytes = 9.5 * 1024 * 1024;
+async function ensureImageUnderLimit(file: File): Promise<File> {
+  if (file.size <= maxImageUploadBytes || !/\.(png|jpe?g|webp)$/i.test(file.name)) return file;
+  const bitmap = await createImageBitmap(file);
+  try {
+    let width = bitmap.width;
+    let height = bitmap.height;
+    const maxDim = 3200;
+    if (Math.max(width, height) > maxDim) {
+      const ratio = maxDim / Math.max(width, height);
+      width = Math.round(width * ratio);
+      height = Math.round(height * ratio);
+    }
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    for (const scale of [1, 0.8, 0.65]) {
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.9, 0.8, 0.7]) {
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob && blob.size <= maxImageUploadBytes) {
+          canvas.width = 0;
+          canvas.height = 0;
+          const base = file.name.replace(/\.[^.]+$/, '');
+          return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+        }
+      }
+    }
+    canvas.width = 0;
+    canvas.height = 0;
+    return file;
+  } finally {
+    bitmap.close();
+  }
+}
+
 export const catalogueService={
  list:()=>takePrefetched('list',loadList),
  // Starts the first page's data while the sign-in check is still running.
@@ -60,7 +101,8 @@ export const catalogueService={
  deleteHistory:(id:string)=>apiClient.delete<{deleted:boolean}>(base+'/history/'+encodeURIComponent(id)),
  options:()=>takePrefetched('options',loadOptions),
  option:(option:Partial<CatalogueOption>,remove=false)=>{prefetched.clear();return apiClient.post<CatalogueOption[]>(base+'/options',{option,remove});},
- async upload(file:File) {
+ async upload(rawFile:File) {
+   const file=await ensureImageUnderLimit(rawFile);
    const chunkSize=3*1024*1024, upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
    for(let index=0;index<count;index++)await apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:60000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)});
    const result=await apiClient.request<{id:string}>(base+'/media/uploads/'+upload+'/finish',{method:'POST',timeoutMs:180000,body:JSON.stringify({count,size:file.size})});

@@ -1,5 +1,5 @@
 'use client';
-import {fitImageForUpload,MAX_IMAGE_BYTES,MAX_PREVIEW_BYTES} from '../../utils/image';
+import {fitImageForUpload} from '../../utils/image';
 import {useState} from 'react';
 import {Plus,Pencil,Trash2,Check,Upload} from 'lucide-react';
 import {useTranslation} from '@/context';
@@ -22,7 +22,6 @@ export function DesignEditor({design,options,onOptions,onSave,onClose}:{design:C
   for(const [index,original] of files.entries()){
    try{
     setStatus(t('catalogue.uploadingFile',{current:index+1,total:files.length,name:original.name}));
-    if(original.type.startsWith('video/')&&original.size>50*1024*1024)throw new Error(t('catalogue.videoTooLarge'));
     const file=await fitImageForUpload(original);
     const id=await catalogueService.upload(file);setDraft(d=>({...d,media:[...d.media,{id,role:kind,name:file.name}]}));setDirty(true);
    }catch(e){failed.push(t('catalogue.uploadFailed',{name:original.name,reason:(e as Error).message}));}

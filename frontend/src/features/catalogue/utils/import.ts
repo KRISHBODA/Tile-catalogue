@@ -99,23 +99,14 @@ export async function prepareImport(
   onProgress?: (message: string) => void,
 ): Promise<{ items: ImportItem[]; ignored: number }> {
   const entries: { path: string; file: File }[] = [];
-  let zipTotal = 0;
-  let zipCount = 0;
   let ignored = 0;
-
   for (const file of files) {
     if (/\.zip$/i.test(file.name)) {
-      if (file.size > 500 * 1024 * 1024) throw new Error('IMPORT_LIMIT');
       const data = unzipSync(new Uint8Array(await file.arrayBuffer()), {
         filter(info: { name: string; originalSize: number }) {
           if ((!supported.test(info.name) && !isPdf(info.name)) || info.name.includes('__MACOSX/')) {
             if (!info.name.endsWith('/')) ignored++;
             return false;
-          }
-          zipTotal += info.originalSize;
-          zipCount++;
-          if (zipCount > 2000 || zipTotal > 1024 * 1024 * 1024 || info.originalSize > 200 * 1024 * 1024) {
-            throw new Error('IMPORT_LIMIT');
           }
           return true;
         },

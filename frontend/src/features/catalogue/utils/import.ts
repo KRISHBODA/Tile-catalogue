@@ -40,7 +40,12 @@ async function pdfToImages(
   const doc = await loadingTask.promise;
   const result: { path: string; file: File }[] = [];
   const baseName = file.name.replace(/\.pdf$/i, '');
+  const parts = basePath.split('/').filter(Boolean);
+  const parentFolder = parts.length >= 2 ? parts[parts.length - 2] : '';
+  const isRoleFolder = Boolean(parentFolder && roles[parentFolder.toLowerCase()]);
+  const sameAsParent = Boolean(parentFolder && parentFolder.toLowerCase() === baseName.toLowerCase());
   const dir = basePath.includes('/') ? basePath.slice(0, basePath.lastIndexOf('/') + 1) : '';
+  const virtualDir = dir && !isRoleFolder && !sameAsParent ? `${dir}${baseName}/` : dir;
 
   try {
     for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
@@ -75,7 +80,7 @@ async function pdfToImages(
 
         const imageName = doc.numPages === 1 ? `${baseName}.jpg` : `${baseName}_${pageNum}.jpg`;
         result.push({
-          path: `${dir}${imageName}`,
+          path: `${virtualDir}${imageName}`,
           file: new File([blob], imageName, { type: 'image/jpeg' }),
         });
       } finally {

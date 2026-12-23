@@ -18,9 +18,9 @@ export function BatchImport({designs,options,onSaved,onClose}:{designs:Catalogue
   const totalFiles=targets.reduce((n,i)=>n+i.files.length,0);
   for(const item of targets){const old=existing(item.name);const d=old?structuredClone(old):{...structuredClone(defaults),name:item.name,code:crypto.randomUUID()};
    if(old&&old.deletedAt)continue;
-   for(const entry of item.files){setProgress(t('catalogue.importProgress',{current:++done,total:totalFiles,name:item.name}));const id=await catalogueService.upload(entry.file);d.media.push({id,role:entry.role,name:entry.file.name});}
+   for(const entry of item.files){setProgress(t('catalogue.importProgress',{current:++done,total:totalFiles,name:item.name}));let id:string;try{id=await catalogueService.upload(entry.file);}catch{id=await catalogueService.upload(entry.file);}d.media.push({id,role:entry.role,name:entry.file.name});}
    pending.push(d);
-   if(pending.length>=20){const part=await catalogueService.save(pending.splice(0,pending.length));saved.push(...part);onSaved(part);}
+   if(pending.length>=10){const part=await catalogueService.save(pending.splice(0,pending.length));saved.push(...part);onSaved(part);}
   }
   if(pending.length){const part=await catalogueService.save(pending.splice(0,pending.length));saved.push(...part);onSaved(part);}
   if(!saved.length){setProgress(t('catalogue.allSkipped'));return;}

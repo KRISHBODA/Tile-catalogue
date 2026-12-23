@@ -129,7 +129,7 @@ export const catalogueService={
  list:()=>takePrefetched('list',loadList),
  // Starts the first page's data while the sign-in check is still running.
  warm() { prefetch('list',loadList);prefetch('options',loadOptions); },
- save:(designs:Partial<CatalogueDesign>[])=>{prefetched.clear();return apiClient.post<CatalogueDesign[]>(base,{designs});},
+ save:(designs:Partial<CatalogueDesign>[])=>{prefetched.clear();return apiClient.request<CatalogueDesign[]>(base,{method:'POST',timeoutMs:180000,body:JSON.stringify({designs})});},
  history:()=>apiClient.get<CatalogueHistoryRecord[]>(base+'/history'),
  createHistory:(entry:NewCatalogueHistory)=>apiClient.post<CatalogueHistoryRecord>(base+'/history',entry),
  updateHistoryStatus:(id:string,status:Exclude<CataloguePdfStatus,'GENERATING'>)=>apiClient.put<CatalogueHistoryRecord>(base+'/history/'+encodeURIComponent(id)+'/status',{status}),
@@ -139,8 +139,8 @@ export const catalogueService={
  async upload(rawFile:File) {
    const file=await ensureImageUnderLimit(rawFile);
    const chunkSize=3*1024*1024, upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
-   for(let index=0;index<count;index++)await apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:60000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)});
-   const result=await apiClient.request<{id:string}>(base+'/media/uploads/'+upload+'/finish',{method:'POST',timeoutMs:180000,body:JSON.stringify({count,size:file.size})});
+   for(let index=0;index<count;index++)await apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:120000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)});
+   const result=await apiClient.request<{id:string}>(base+'/media/uploads/'+upload+'/finish',{method:'POST',timeoutMs:300000,body:JSON.stringify({count,size:file.size})});
    return result.id;
  },
  blob:mediaResponse,

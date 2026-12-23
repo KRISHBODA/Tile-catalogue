@@ -125,6 +125,25 @@ async function ensureImageUnderLimit(file: File): Promise<File> {
   }
 }
 
+const uploadAttempts=6;
+const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
+// Resolves at once when online; otherwise waits for the browser to report the connection is back.
+const whenOnline=()=>typeof navigator==='undefined'||navigator.onLine?Promise.resolve():new Promise<void>(resolve=>window.addEventListener('online',()=>resolve(),{once:true}));
+// Dropped connections (no status), timeouts, rate limits and server errors are worth another try; other 4xx are not.
+const retryable=(error:unknown)=>{const status=(error as {statusCode?:number}).statusCode;return status===undefined||status===408||status===429||status===503||status>=500;};
+// Retries one request with growing pauses so a network switch (ERR_NETWORK_CHANGED) does not fail or stall an import.
+async function withRetry<T>(task:()=>Promise<T>,onRetry?:(attempt:number)=>void):Promise<T> {
+ for(let attempt=1;;attempt++){
+  try{return await task();}
+  catch(error){
+   if(attempt>=uploadAttempts||!retryable(error))throw error;
+   onRetry?.(attempt);
+   await whenOnline();
+   await sleep(Math.min(1000*2**(attempt-1),15000));
+  }
+ }
+}
+
 export const catalogueService={
  list:()=>takePrefetched('list',loadList),
  // Starts the first page's data while the sign-in check is still running.
@@ -136,11 +155,12 @@ export const catalogueService={
  deleteHistory:(id:string)=>apiClient.delete<{deleted:boolean}>(base+'/history/'+encodeURIComponent(id)),
  options:()=>takePrefetched('options',loadOptions),
  option:(option:Partial<CatalogueOption>,remove=false)=>{prefetched.clear();return apiClient.post<CatalogueOption[]>(base+'/options',{option,remove});},
- async upload(rawFile:File) {
+ // onRetry is told about each retry so the screen can show the upload is waiting on the connection, not frozen.
+ async upload(rawFile:File,onRetry?:(attempt:number)=>void) {
    const file=await ensureImageUnderLimit(rawFile);
    const chunkSize=3*1024*1024, upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
-   for(let index=0;index<count;index++)await apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:120000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)});
-   const result=await apiClient.request<{id:string}>(base+'/media/uploads/'+upload+'/finish',{method:'POST',timeoutMs:300000,body:JSON.stringify({count,size:file.size})});
+   for(let index=0;index<count;index++)await withRetry(()=>apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:60000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)}),onRetry);
+   const result=await withRetry(()=>apiClient.request<{id:string}>(base+'/media/uploads/'+upload+'/finish',{method:'POST',timeoutMs:120000,body:JSON.stringify({count,size:file.size})}),onRetry);
    return result.id;
  },
  blob:mediaResponse,

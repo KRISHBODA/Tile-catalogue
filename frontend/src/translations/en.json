@@ -335,6 +335,7 @@
     "importNow": "Import reviewed designs",
     "importReview": "{count} designs detected · {ignored} unsupported files ignored",
     "importProgress": "Uploading {current}/{total} · {name}",
+    "importRetrying": "Connection interrupted, retrying {current}/{total} · {name} (attempt {attempt})",
     "importComplete": "Imported {count} designs successfully.",
     "importComplete_one": "Imported {count} design successfully.",
     "allSkipped": "All designs were skipped because they already exist.",

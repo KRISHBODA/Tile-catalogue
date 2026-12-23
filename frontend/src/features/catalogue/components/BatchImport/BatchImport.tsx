@@ -7,7 +7,7 @@ import {blank,groups,valid} from '../../utils/model';
 import {prepareImport,type ImportItem} from '../../utils/import';
 import {Dialog} from '../Workspace/Dialog';
 import styles from '../Workspace/Workspace.module.css';
-export function BatchImport({designs,options,onSaved,onClose}:{designs:CatalogueDesign[];options:CatalogueOption[];onSaved:(d:CatalogueDesign[])=>void;onClose:()=>void}) {
+export function BatchImport({designs,options,onSaved,onComplete,onClose}:{designs:CatalogueDesign[];options:CatalogueOption[];onSaved:(d:CatalogueDesign[])=>void;onComplete?:(count:number)=>void;onClose:()=>void}) {
  const {t}=useTranslation();const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(blank),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
  async function stage(files:File[]) {setBusy(true);setError('');try{const r=await prepareImport(files,setProgress);setItems(r.items);setIgnored(r.ignored);}catch(e){setError((e as Error).message==='IMPORT_LIMIT'?t('catalogue.importLimit'):(e as Error).message);}finally{setBusy(false);setProgress('');}}
  const existing=(name:string)=>designs.find(d=>d.name.toLowerCase()===name.toLowerCase());
@@ -24,7 +24,8 @@ export function BatchImport({designs,options,onSaved,onClose}:{designs:Catalogue
   }
   if(pending.length){const part=await catalogueService.save(pending.splice(0,pending.length));saved.push(...part);onSaved(part);}
   if(!saved.length){setProgress(t('catalogue.allSkipped'));return;}
-  setProgress(t('catalogue.importComplete',{count:saved.length}));setItems([]);
+  setItems([]);
+  if(onComplete){onComplete(saved.length);}else{setProgress(t('catalogue.importComplete',{count:saved.length}));}
  }catch(e){
   if(pending.length){try{const part=await catalogueService.save(pending.splice(0,pending.length));saved.push(...part);onSaved(part);}catch{}}
   setError((e as Error).message);

@@ -168,14 +168,42 @@ class ApiClient {
     }
   }
 
+  private isTokenExpiringSoon(token: string, bufferSeconds: number = 45): boolean {
+    try {
+      const part = token.split(".")[1];
+      if (!part) return false;
+      const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+      const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "="));
+      const payload = JSON.parse(json) as { exp?: number };
+      return typeof payload.exp === "number" && Date.now() / 1000 >= payload.exp - bufferSeconds;
+    } catch {
+      return false;
+    }
+  }
+
   public async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
     const { params, headers, _retry, responseType, timeoutMs = API_CONFIG.TIMEOUT_MS, ...restOptions } = options;
     const url = this.buildUrl(endpoint, params);
 
+    let token = this.getAccessToken();
+    if (
+      !_retry &&
+      !endpoint.includes("/auth/login") &&
+      !endpoint.includes("/auth/refresh") &&
+      token &&
+      this.isTokenExpiringSoon(token) &&
+      this.getRefreshToken()
+    ) {
+      try {
+        token = await this.performTokenRefresh();
+      } catch {
+        // Fall through so the request or 401 handler deals with expired session cleanly
+      }
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-    const token = this.getAccessToken();
     const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
     try {

@@ -50,12 +50,47 @@ function prefetch(key:'list'|'options',load:()=>Promise<unknown>) {
 const loadList=()=>apiClient.get<CatalogueDesign[]>(base);
 const loadOptions=()=>apiClient.get<CatalogueOption[]>(base+'/options');
 const maxImageUploadBytes = 9.5 * 1024 * 1024;
-async function ensureImageUnderLimit(file: File): Promise<File> {
-  if (file.size <= maxImageUploadBytes || !/\.(png|jpe?g|webp)$/i.test(file.name)) return file;
-  const bitmap = await createImageBitmap(file);
+const backendNativeImage = /\.(png|jpe?g|webp)$/i;
+async function loadDrawableImage(file: File): Promise<{ width: number; height: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; close: () => void } | null> {
   try {
-    let width = bitmap.width;
-    let height = bitmap.height;
+    const bitmap = await createImageBitmap(file);
+    return {
+      width: bitmap.width,
+      height: bitmap.height,
+      draw: (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h),
+      close: () => bitmap.close(),
+    };
+  } catch {
+    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp|avif|svg|ico|tiff?)$/i.test(file.name)) return null;
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      return {
+        width: img.naturalWidth || 1200,
+        height: img.naturalHeight || 1200,
+        draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h),
+        close: () => URL.revokeObjectURL(objectUrl),
+      };
+    } catch {
+      URL.revokeObjectURL(objectUrl);
+      return null;
+    }
+  }
+}
+
+async function ensureImageUnderLimit(file: File): Promise<File> {
+  const isNative = backendNativeImage.test(file.name);
+  if (isNative && file.size <= maxImageUploadBytes) return file;
+  const drawable = await loadDrawableImage(file);
+  if (!drawable) return file;
+  try {
+    let width = drawable.width;
+    let height = drawable.height;
     const maxDim = 3200;
     if (Math.max(width, height) > maxDim) {
       const ratio = maxDim / Math.max(width, height);
@@ -66,12 +101,12 @@ async function ensureImageUnderLimit(file: File): Promise<File> {
     const ctx = canvas.getContext('2d');
     if (!ctx) return file;
 
-    for (const scale of [1, 0.8, 0.65]) {
+    for (const scale of [1, 0.8, 0.65, 0.5, 0.35]) {
       canvas.width = Math.max(1, Math.round(width * scale));
       canvas.height = Math.max(1, Math.round(height * scale));
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      drawable.draw(ctx, canvas.width, canvas.height);
       for (const quality of [0.9, 0.8, 0.7]) {
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
         if (blob && blob.size <= maxImageUploadBytes) {
@@ -86,7 +121,7 @@ async function ensureImageUnderLimit(file: File): Promise<File> {
     canvas.height = 0;
     return file;
   } finally {
-    bitmap.close();
+    drawable.close();
   }
 }
 

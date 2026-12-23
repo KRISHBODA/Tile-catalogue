@@ -22,10 +22,16 @@ const roles: Record<string, MediaRole> = {
   '3d': '3d',
 };
 
-const supported = /\.(png|jpe?g|webp|mp4|webm)$/i;
+const supported = /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico|tiff?|mp4|webm)$/i;
 const isPdf = (name: string) => /\.pdf$/i.test(name);
+const isSupportedMedia = (file: File, name = file.name) =>
+  supported.test(name) || file.type.startsWith('image/') || file.type === 'video/mp4' || file.type === 'video/webm';
 
-async function pdfToImages(file: File, basePath: string): Promise<{ path: string; file: File }[]> {
+async function pdfToImages(
+  file: File,
+  basePath: string,
+  onProgress?: (message: string) => void,
+): Promise<{ path: string; file: File }[]> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
@@ -38,11 +44,12 @@ async function pdfToImages(file: File, basePath: string): Promise<{ path: string
 
   try {
     for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
+      onProgress?.(`Converting ${file.name} (${pageNum}/${doc.numPages})…`);
       const page = await doc.getPage(pageNum);
       try {
         const baseViewport = page.getViewport({ scale: 1 });
         const maxSide = Math.max(baseViewport.width, baseViewport.height) || 1;
-        const scale = Math.min(2.5, Math.max(1.5, 2200 / maxSide));
+        const scale = Math.min(2, Math.max(1.25, 1800 / maxSide));
         const viewport = page.getViewport({ scale });
 
         const canvas = document.createElement('canvas');
@@ -60,7 +67,7 @@ async function pdfToImages(file: File, basePath: string): Promise<{ path: string
           canvas.toBlob(
             (b) => (b ? resolve(b) : reject(new Error('Could not convert PDF page to JPEG.'))),
             'image/jpeg',
-            0.92,
+            0.88,
           );
         });
         canvas.width = 0;
@@ -82,16 +89,18 @@ async function pdfToImages(file: File, basePath: string): Promise<{ path: string
   return result;
 }
 
-export async function prepareImport(files: File[]): Promise<{ items: ImportItem[]; ignored: number }> {
+export async function prepareImport(
+  files: File[],
+  onProgress?: (message: string) => void,
+): Promise<{ items: ImportItem[]; ignored: number }> {
   const entries: { path: string; file: File }[] = [];
-  // Only ZIP contents are unpacked into memory, so only they are capped. Folders and loose files are streamed from disk one by one.
   let zipTotal = 0;
   let zipCount = 0;
   let ignored = 0;
 
   for (const file of files) {
     if (/\.zip$/i.test(file.name)) {
-      if (file.size > 100 * 1024 * 1024) throw new Error('IMPORT_LIMIT');
+      if (file.size > 500 * 1024 * 1024) throw new Error('IMPORT_LIMIT');
       const data = unzipSync(new Uint8Array(await file.arrayBuffer()), {
         filter(info: { name: string; originalSize: number }) {
           if ((!supported.test(info.name) && !isPdf(info.name)) || info.name.includes('__MACOSX/')) {
@@ -100,7 +109,7 @@ export async function prepareImport(files: File[]): Promise<{ items: ImportItem[
           }
           zipTotal += info.originalSize;
           zipCount++;
-          if (zipCount > 500 || zipTotal > 200 * 1024 * 1024 || info.originalSize > 50 * 1024 * 1024) {
+          if (zipCount > 2000 || zipTotal > 1024 * 1024 * 1024 || info.originalSize > 200 * 1024 * 1024) {
             throw new Error('IMPORT_LIMIT');
           }
           return true;
@@ -110,16 +119,16 @@ export async function prepareImport(files: File[]): Promise<{ items: ImportItem[
       for (const [name, bytes] of Object.entries(data)) {
         const extracted = new File([bytes as BlobPart], name.split('/').pop()!);
         if (isPdf(name)) {
-          const pages = await pdfToImages(extracted, name);
+          const pages = await pdfToImages(extracted, name, onProgress);
           entries.push(...pages);
         } else {
           entries.push({ path: name, file: extracted });
         }
       }
-    } else if (isPdf(file.name)) {
-      const pages = await pdfToImages(file, file.webkitRelativePath || file.name);
+    } else if (isPdf(file.name) || file.type === 'application/pdf') {
+      const pages = await pdfToImages(file, file.webkitRelativePath || file.name, onProgress);
       entries.push(...pages);
-    } else if (supported.test(file.name)) {
+    } else if (isSupportedMedia(file)) {
       entries.push({ path: file.webkitRelativePath || file.name, file });
     } else {
       ignored++;
@@ -147,5 +156,6 @@ export async function prepareImport(files: File[]): Promise<{ items: ImportItem[
     grouped.get(key)!.files.push({ file, role });
   }
 
+  onProgress?.('');
   return { items: [...grouped.values()], ignored };
 }

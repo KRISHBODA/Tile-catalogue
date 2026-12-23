@@ -191,4 +191,31 @@
 .pillSaved{background:#e8f2eb;color:#276749;font-weight:600}
 .pillSkipped{background:#f5f5f5;color:#888}
 
+/* Modern modal, dropzone & editor polish */
+.dialog{margin:auto;border:1px solid #e5e5e5;border-radius:16px;box-shadow:0 24px 64px rgb(0 0 0 / 24%);overflow:hidden}
+.dialog::backdrop,.gallery::backdrop{background:rgb(17 17 17 / 52%);backdrop-filter:blur(4px)}
+.dialog>header{padding:18px 24px;border-bottom:1px solid #ececec}
+.dialog>header h2{font-size:20px;font-weight:600;letter-spacing:-0.02em}
+.dialog>footer{padding:14px 24px;border-top:1px solid #ececec;background:#fafafa}
+.dialogBody{padding:24px;max-height:calc(94dvh - 144px)}
+.fieldGrid label{font-size:13px;font-weight:500;color:#444}
+.upload{padding:28px 20px;border:1.5px dashed #c8c8c8;border-radius:12px;background:#fafafa;transition:border-color .15s,background .15s}
+.upload:hover{border-color:#171717;background:#f5f5f5}
+.uploadActions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.uploadBtn{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border:1px solid #d4d4d4;border-radius:8px;background:#fff;color:#171717;font-size:14px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+.uploadBtn:hover{background:#f0f0f0;border-color:#999}
+.uploadBtnPrimary{background:#171717;color:#fff;border-color:#171717}
+.uploadBtnPrimary:hover{background:#333;border-color:#333}
+.hiddenFileInput{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.importSummary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+.importSummaryChip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f3f3f3;color:#333;font-size:12.5px;font-weight:500}
+.tabs{gap:6px;padding:0 0 12px;margin-bottom:18px;border-bottom:1px solid #ececec}
+.tabs button{border-radius:8px;padding:8px 14px;font-size:14px;font-weight:500;border-color:transparent;background:#f5f5f5;color:#555}
+.tabs button[aria-selected=true]{background:#171717;color:#fff}
+.list h3{font-size:13px;font-weight:600;border-radius:8px;padding:9px 12px;background:#f5f5f5;border-color:#e5e5e5}
+.listValues{border-radius:8px;border-color:#e5e5e5;background:#fafafa}
+.listValues button,.listValues label{border-radius:6px;font-size:13.5px;padding:8px 10px}
+.mediaItem{border-radius:10px;border-color:#e5e5e5;box-shadow:0 2px 8px rgb(0 0 0 / 4%)}
+
+
 

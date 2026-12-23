@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState,type InputHTMLAttributes} from 'react';
-import {Check} from 'lucide-react';
+import {Check,FolderUp,Upload} from 'lucide-react';
 import {toast} from 'react-toastify';
 import {useTranslation} from '@/context';
 import {catalogueService} from '@/services/catalogueService';
@@ -155,7 +155,12 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
    {stats.retryAttempt>0&&<span className={styles.importRetryText}>{t('catalogue.importRetrying',{current:stats.filesDone+1,total:stats.filesTotal,name:stats.activeName,attempt:stats.retryAttempt})}</span>}
   </div>
  </div>}
- <div className={styles.upload} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void stage(Array.from(e.dataTransfer.files));}}><label>{t('catalogue.chooseFiles')}<input type="file" multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label><label>{t('catalogue.chooseFolder')}<input type="file" {...({webkitdirectory:'',directory:''} as InputHTMLAttributes<HTMLInputElement>)} multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label></div>
+ <div className={styles.upload} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void stage(Array.from(e.dataTransfer.files));}}>
+  <div className={styles.uploadActions}>
+   <label className={`${styles.uploadBtn} ${styles.uploadBtnPrimary}`}><Upload size={16}/>{t('catalogue.chooseFiles')}<input className={styles.hiddenFileInput} type="file" multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label>
+   <label className={styles.uploadBtn}><FolderUp size={16}/>{t('catalogue.chooseFolder')}<input className={styles.hiddenFileInput} type="file" {...({webkitdirectory:'',directory:''} as InputHTMLAttributes<HTMLInputElement>)} multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label>
+  </div>
+ </div>
  <p role="status">{t('catalogue.importReview',{count:items.length,ignored})}</p>
  {!!items.length&&<table className={styles.importTable}><thead><tr><th>{t('catalogue.fields.name')}</th><th>{t('catalogue.files')}</th><th>{t('catalogue.result')}</th></tr></thead><tbody>{items.map(i=><tr key={i.name}><td><div>{i.name}</div><div className={styles.subtle}>{i.files.slice(0,3).map(f=>f.file.name).join(', ')}{i.files.length>3?` (+${i.files.length-3})`:''}</div></td><td>{i.files.length}</td><td>{renderAction(i)}</td></tr>)}</tbody></table>}
  </Dialog>;

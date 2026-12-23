@@ -468,6 +468,11 @@
       }
     },
     "viewShowroom": "Showroom ({count})",
+    "pagination": {
+      "showing": "Showing {from}–{to} of {total}",
+      "perPage": "Rows per page",
+      "pageOf": "Page {current} of {total}"
+    },
     "missingMedia": "{count} linked file(s) no longer exist on the server, so this change can't be saved as is:",
     "missingMediaAsk": "Remove these broken links from the designs and continue? The files are already gone, so nothing usable is lost.",
     "missingItem": "{design} · {role} · {file}",

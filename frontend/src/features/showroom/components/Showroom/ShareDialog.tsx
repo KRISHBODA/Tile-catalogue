@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { toast } from 'react-toastify';
 import { Check, Copy, Link2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTranslation } from '@/context';
@@ -25,16 +26,21 @@ export function ShareDialog({ collections }: { collections: string[] }) {
       setName('');
       await copy(link);
     } catch {
-      setError(t('showroom.share.failed'));
+      const msg = t('showroom.share.failed');
+      setError(msg);
+      toast.error(msg);
     }
   };
   const copy = async (link: ShowroomLink) => {
     try {
       await navigator.clipboard.writeText(showroomLinkService.linkUrl(link.token));
       setCopied(link.token);
+      toast.success(t('showroom.share.copied'));
       window.setTimeout(() => setCopied((current) => (current === link.token ? '' : current)), 2000);
     } catch {
-      setError(t('showroom.share.copyFailed'));
+      const msg = t('showroom.share.copyFailed');
+      setError(msg);
+      toast.error(msg);
     }
   };
   const status = (link: ShowroomLink) =>

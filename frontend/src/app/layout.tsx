@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "react-toastify/dist/ReactToastify.css";
+import { ToastContainer } from "react-toastify";
 import { Shell } from "@/components/layout/shell";
 import { TranslationProvider, AuthProvider } from "@/context";
 
@@ -19,6 +21,14 @@ export default function RootLayout({
         <TranslationProvider defaultLocale="en">
           <AuthProvider>
             <Shell>{children}</Shell>
+            <ToastContainer
+              position="bottom-right"
+              autoClose={4000}
+              newestOnTop
+              closeOnClick
+              pauseOnHover
+              theme="dark"
+            />
           </AuthProvider>
         </TranslationProvider>
       </body>

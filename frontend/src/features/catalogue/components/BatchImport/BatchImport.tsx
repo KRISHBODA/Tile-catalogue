@@ -1,5 +1,6 @@
 'use client';
-import {useState,type InputHTMLAttributes} from 'react';
+import {useEffect,useState,type InputHTMLAttributes} from 'react';
+import {toast} from 'react-toastify';
 import {useTranslation} from '@/context';
 import {catalogueService} from '@/services/catalogueService';
 import type {CatalogueDesign,CatalogueOption} from '../../types';
@@ -9,6 +10,7 @@ import {Dialog} from '../Workspace/Dialog';
 import styles from '../Workspace/Workspace.module.css';
 export function BatchImport({designs,options,onSaved,onComplete,onClose}:{designs:CatalogueDesign[];options:CatalogueOption[];onSaved:(d:CatalogueDesign[])=>void;onComplete?:(count:number)=>void;onClose:()=>void}) {
  const {t}=useTranslation();const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(blank),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
+ useEffect(()=>{if(error)toast.error(error);},[error]);
  async function stage(files:File[]) {setBusy(true);setError('');try{const r=await prepareImport(files,setProgress);setItems(r.items);setIgnored(r.ignored);}catch(e){setError((e as Error).message==='IMPORT_LIMIT'?t('catalogue.importLimit'):(e as Error).message);}finally{setBusy(false);setProgress('');}}
  const existing=(name:string)=>designs.find(d=>d.name.toLowerCase()===name.toLowerCase());
  async function run() {setBusy(true);setError('');const pending:CatalogueDesign[]=[];const saved:CatalogueDesign[]=[];try {

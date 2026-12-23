@@ -1,6 +1,7 @@
 'use client';
 import {fitImageForUpload} from '../../utils/image';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {toast} from 'react-toastify';
 import {Plus,Pencil,Trash2,Check,Upload} from 'lucide-react';
 import {useTranslation} from '@/context';
 import {catalogueService} from '@/services/catalogueService';
@@ -15,6 +16,7 @@ export function DesignEditor({design,options,onOptions,onSave,onClose}:{design:C
  const [tab,setTab]=useState('select'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[dirty,setDirty]=useState(false);
  const [search,setSearch]=useState<Record<string,string>>({});const [optionEdit,setOptionEdit]=useState<{group:string;option?:CatalogueOption;value:string}|null>(null);
  const [role,setRole]=useState<MediaRole>('tile-face');const [gallery,setGallery]=useState<MediaRole|null>(null);
+ useEffect(()=>{if(error)toast.error(error.split('\n')[0]);},[error]);
  const patch=(key:string,value:unknown)=>{setError('');setDraft(d=>({...d,[key]:value}));setDirty(true);};
  const close=()=>{if(!dirty||window.confirm(t('catalogue.discard')))onClose();};
  const save=async()=>{setError('');if(!valid(draft)){setError(t('catalogue.invalid'));return;}setBusy(true);try{await onSave({...draft,code:draft.code||crypto.randomUUID()});}catch(e){setError((e as Error).message);}finally{setBusy(false);}};

@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'react-toastify';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -203,6 +204,11 @@ export function CatalogueBuilder() {
   const saveTarget = useRef<PdfSaveTarget | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    if (/could not|unable|no designs|failed/i.test(notice)) toast.error(notice);
+    else if (!notice.endsWith('…')) toast.success(notice);
+  }, [notice]);
   const [loading, setLoading] = useState(true);
   const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
   const [chosen, setChosen] = useState<Record<Section, string>>({

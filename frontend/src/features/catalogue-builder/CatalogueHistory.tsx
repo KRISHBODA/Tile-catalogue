@@ -3,6 +3,7 @@
 import { setPdfBasket, usePdfBasket } from '@/features/catalogue';
 import { APP_ROUTES } from '@/constants/routes.constants';
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'react-toastify';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowDownToLine, ArrowLeft, Copy, Eye, FilePlus2, Mail, Pencil, Search, Share2, Trash2, UserPlus } from 'lucide-react';
@@ -31,6 +32,11 @@ export function CatalogueHistory() {
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    if (/could not|unable|failed/i.test(notice)) toast.error(notice);
+    else toast.success(notice);
+  }, [notice]);
 
   const refresh = async () => {
     try {

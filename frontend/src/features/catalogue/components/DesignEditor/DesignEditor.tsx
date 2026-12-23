@@ -20,7 +20,7 @@ export function DesignEditor({design,options,onOptions,onSave,onClose}:{design:C
  const patch=(key:string,value:unknown)=>{setError('');setDraft(d=>({...d,[key]:value}));setDirty(true);};
  const close=()=>{if(!dirty||window.confirm(t('catalogue.discard')))onClose();};
  const save=async()=>{setError('');if(!valid(draft)){setError(t('catalogue.invalid'));return;}setBusy(true);try{await onSave({...draft,code:draft.code||crypto.randomUUID()});}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- const upload=async(files:File[],kind:MediaRole)=>{if(!files.length)return;setBusy(true);setError('');setStatus('');const failed:string[]=[];try{if(draft.media.length+files.length>100)throw new Error(t('catalogue.mediaLimit'));
+ const upload=async(files:File[],kind:MediaRole)=>{if(!files.length)return;setBusy(true);setError('');setStatus('');const failed:string[]=[];try{
   for(const [index,original] of files.entries()){
    try{
     setStatus(t('catalogue.uploadingFile',{current:index+1,total:files.length,name:original.name}));

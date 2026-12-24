@@ -39,6 +39,8 @@ export function Workspace(){
  useEffect(()=>{Promise.resolve().then(()=>{try{setGuideHidden(localStorage.getItem('tile-catalogue-guide-hidden-v1')==='true');}catch{setGuideHidden(false);}});},[]);
  const setGuide=(hidden:boolean)=>{setGuideHidden(hidden);try{localStorage.setItem('tile-catalogue-guide-hidden-v1',String(hidden));}catch{/* the choice then lasts only for this visit */}};
  const virtualized=false;
+ // Drop ticks for designs that are gone or in Trash (e.g. removed on another device), so the Create PDF count matches the list.
+ useEffect(()=>{if(loading||error)return;const live=new Set(designs.filter(d=>!d.deletedAt).map(d=>d.id));if(basket.ids.some(id=>!live.has(id)))basket.set(current=>current.filter(id=>live.has(id)));},[designs,loading,error,basket]);
  const source=useMemo(()=>designs.filter(d=>trash?!!d.deletedAt:!d.deletedAt),[designs,trash]);
  const visible=useMemo(()=>sortDesigns(source.filter(d=>matches(d,filters,search)),filters.sort),[source,filters,search]);
  const totalPages=Math.max(1,Math.ceil(visible.length/pageSize));

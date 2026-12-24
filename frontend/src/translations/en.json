@@ -325,7 +325,7 @@
     "emptyFilters": "Try changing or clearing the filters.",
     "emptyHelp": "Add a design or import a folder to build your saved library.",
     "importTitle": "Import designs",
-    "folderHelp": "Folder layout: surface / design name / face images. Use preview, live_photo, live_video, channel, closeup or 360 subfolders to keep media separate. Review detected designs before importing. Chosen specifications apply to new designs.",
+    "folderHelp": "Folder layout: size / finish / design name / face images (for example 600x1200 / MATT / 9006 / photos). The size, thickness (like 9MM) and finish are read from the folder names; extra folders such as ENDLESS become the collection. Use preview, live_photo, live_video, channel, closeup or 360 subfolders to keep media separate. Review detected designs before importing. Chosen specifications apply to new designs.",
     "importLimit": "Folders, loose files, PDFs and ZIP files of any size are supported and saved in batches. PDF pages are converted to JPEG images; HEIC conversion is not supported.",
     "duplicates": "Existing designs",
     "skipExisting": "Skip existing designs",

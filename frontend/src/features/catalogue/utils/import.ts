@@ -2,8 +2,13 @@ import { unzipSync } from 'fflate';
 import type { MediaRole } from '../types';
 
 export interface ImportItem {
+  /** Unique per size + finish + name, so the same name under two finishes stays two designs. */
+  key: string;
   name: string;
+  size: string;
+  thickness: string;
   surface: string;
+  collection: string;
   files: { file: File; role: MediaRole }[];
 }
 
@@ -12,15 +17,26 @@ const roles: Record<string, MediaRole> = {
   previews: 'preview',
   ambience: 'preview',
   live_photo: 'live-image',
+  live_photos: 'live-image',
   live_image: 'live-image',
+  live_images: 'live-image',
   live_video: 'live-video',
+  live_videos: 'live-video',
   channel: 'channel',
   closeup: 'closeup',
+  close_up: 'closeup',
   '360': '360',
   social_image: 'social-image',
   social_video: 'social-video',
   '3d': '3d',
 };
+// "LIVE IMAGE", "live-image" and "live_image" are the same folder.
+const roleOf = (folder: string): MediaRole | undefined => roles[folder.trim().toLowerCase().replace(/[\s_-]+/g, '_')];
+// Folders that only group other folders and say nothing about a design.
+const wrapperFolder = /^(?:new folder(?: with items)?|untitled folder|archive)(?:\s*\d+)?$/i;
+const sizeFolder = /(\d{2,5})\s*[x×]\s*(\d{2,5})/i;
+const junkFile = /^(?:thumbs\.db|desktop\.ini|\..*)$/i;
+const tidy = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 const supported = /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico|tiff?|mp4|webm)$/i;
 const isPdf = (name: string) => /\.pdf$/i.test(name);
@@ -105,7 +121,8 @@ export async function prepareImport(
       const data = unzipSync(new Uint8Array(await file.arrayBuffer()), {
         filter(info: { name: string; originalSize: number }) {
           if ((!supported.test(info.name) && !isPdf(info.name)) || info.name.includes('__MACOSX/')) {
-            if (!info.name.endsWith('/')) ignored++;
+            const base = info.name.split('/').pop() ?? '';
+            if (!info.name.endsWith('/') && !junkFile.test(base) && !base.startsWith('.')) ignored++;
             return false;
           }
           return true;
@@ -126,6 +143,8 @@ export async function prepareImport(
       entries.push(...pages);
     } else if (isSupportedMedia(file)) {
       entries.push({ path: file.webkitRelativePath || file.name, file });
+    } else if (junkFile.test(file.name)) {
+      // Windows/macOS folder housekeeping files are not worth reporting.
     } else {
       ignored++;
     }
@@ -134,23 +153,43 @@ export async function prepareImport(
   const grouped = new Map<string, ImportItem>();
   for (const { path, file } of entries) {
     const parts = path.split('/').filter(Boolean);
-    if (parts.some((s) => s === '..' || s.startsWith('.'))) {
+    if (parts.some((s) => s === '..')) {
       ignored++;
       continue;
     }
-    let parent = parts.length - 2;
+    // Hidden files such as .DS_Store are folder housekeeping, not photos worth reporting.
+    if (parts.some((s) => s.startsWith('.'))) continue;
+    // Folders: [..., size, finish, design name, (photo type)] — e.g. 600x1200 / MATT / 9006 / PREVIEW / a.jpg.
+    let dirs = parts.slice(0, -1).map(tidy).filter(Boolean);
     let role: MediaRole = 'tile-face';
-    if (parent >= 0 && roles[parts[parent].toLowerCase()]) {
-      role = roles[parts[parent].toLowerCase()];
-      parent--;
+    const typed = dirs.length ? roleOf(dirs[dirs.length - 1]) : undefined;
+    if (typed) {
+      role = typed;
+      dirs = dirs.slice(0, -1);
     }
     if (/\.(mp4|webm)$/i.test(file.name)) role = role === 'social-video' ? 'social-video' : 'live-video';
-    const name = parent >= 0 ? parts[parent] : file.name.replace(/\.[^.]+$/, '').replace(/[_-](?:face[_-]?)?\d+$/i, '');
-    const surface = parent > 0 ? parts[parent - 1] : '';
-    const key = name.toLowerCase();
-    if (!grouped.has(key)) grouped.set(key, { name, surface, files: [] });
+    const levels = dirs.filter((folder) => !wrapperFolder.test(folder));
+    const sizeAt = levels.findIndex((folder) => sizeFolder.test(folder));
+    const designIsFolder = levels.length > 0 && levels.length - 1 !== sizeAt;
+    const name = designIsFolder ? levels[levels.length - 1] : tidy(file.name.replace(/\.[^.]+$/, '').replace(/[_-](?:face[_-]?)?\d+$/i, ''));
+    const above = designIsFolder ? levels.slice(0, -1) : levels;
+    let size = '';
+    let thickness = '';
+    if (sizeAt >= 0) {
+      const found = levels[sizeAt].match(sizeFolder)!;
+      size = `${found[1]} × ${found[2]}`;
+      thickness = levels[sizeAt].replace(sizeFolder, ' ').match(/(?:^|[^\d.])(\d{1,2}(?:\.\d+)?)\s*mm\b/i)?.[1] ?? '';
+    }
+    const after = sizeAt >= 0 ? above.slice(sizeAt + 1) : above;
+    const surface = after[after.length - 1] ?? '';
+    // Folders between the size and the finish (e.g. 600x1200 / ENDLESS / GLOSSY) name the collection.
+    const collection = sizeAt >= 0 ? after.slice(0, -1).join(' ') : '';
+    const key = [size, surface, name].join('|').toLowerCase();
+    if (!grouped.has(key)) grouped.set(key, { key, name, size, thickness, surface, collection, files: [] });
     grouped.get(key)!.files.push({ file, role });
   }
+  // Faces in name order (F1, F2, F3 … F10), whatever order the browser listed the folder in.
+  for (const item of grouped.values()) item.files.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
 
   onProgress?.('');
   return { items: [...grouped.values()], ignored };

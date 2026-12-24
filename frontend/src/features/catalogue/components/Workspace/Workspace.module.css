@@ -219,3 +219,6 @@
 
 
 
+
+.danger{color:#b91c1c;border-color:#fca5a5}
+.danger:hover:not(:disabled){background:#fef2f2}

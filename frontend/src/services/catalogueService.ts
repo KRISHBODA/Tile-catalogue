@@ -149,6 +149,7 @@ export const catalogueService={
  // Starts the first page's data while the sign-in check is still running.
  warm() { prefetch('list',loadList);prefetch('options',loadOptions); },
  save:(designs:Partial<CatalogueDesign>[])=>{prefetched.clear();return apiClient.request<CatalogueDesign[]>(base,{method:'POST',timeoutMs:180000,body:JSON.stringify({designs})});},
+ deleteForever:(ids:string[])=>{prefetched.clear();return apiClient.post<{deleted:number}>(base+'/delete-forever',{ids});},
  history:()=>apiClient.get<CatalogueHistoryRecord[]>(base+'/history'),
  createHistory:(entry:NewCatalogueHistory)=>apiClient.post<CatalogueHistoryRecord>(base+'/history',entry),
  updateHistoryStatus:(id:string,status:Exclude<CataloguePdfStatus,'GENERATING'>)=>apiClient.put<CatalogueHistoryRecord>(base+'/history/'+encodeURIComponent(id)+'/status',{status}),

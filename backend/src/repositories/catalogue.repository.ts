@@ -80,6 +80,21 @@ export class CatalogueRepository implements ICatalogueRepository {
     return designs;
   }
 
+  async deleteDesigns(owner: string, ids: string[]) {
+    await ready();
+    await prisma.$transaction(async tx => {
+      for (const id of ids) await tx.$executeRaw`DELETE FROM catalogue_designs WHERE owner=${owner} AND id=${id}`;
+    }, { timeout: 30000 });
+  }
+
+  async removeMedia(owner: string, id: string): Promise<void> {
+    if (isR2Configured()) {
+      await r2Client.send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET_NAME, Key: `${owner}/${id}` }));
+    }
+    const { rm } = await import('node:fs/promises');
+    await rm(path.resolve('data/catalogue-media', owner, id), { force: true }).catch(() => {});
+  }
+
   async initializeOptions(owner: string, options: CatalogueOption[]) {
     await ready();
     await prisma.$transaction(async tx => {

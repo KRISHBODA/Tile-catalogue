@@ -7,6 +7,7 @@ import { env } from '../config/env.js';
 export const catalogueController = {
   async list(req:AuthenticatedRequest,res:Response,next:NextFunction) { try{ ApiResponse.success(res,await catalogueService.list(req.user!.id)); }catch(e){next(e);} },
   async save(req:AuthenticatedRequest,res:Response,next:NextFunction) { try{ ApiResponse.success(res,await catalogueService.save(req.user!.id,req.user!.name,req.body.designs)); }catch(e){next(e);} },
+  async deleteForever(req:AuthenticatedRequest,res:Response,next:NextFunction) { try{ ApiResponse.success(res,await catalogueService.deleteForever(req.user!.id,req.body.ids)); }catch(e){next(e);} },
   async options(req:AuthenticatedRequest,res:Response,next:NextFunction) { try{ ApiResponse.success(res,await catalogueService.options(req.user!.id)); }catch(e){next(e);} },
   async option(req:AuthenticatedRequest,res:Response,next:NextFunction) { try{ ApiResponse.success(res,await catalogueService.option(req.user!.id,req.body.option,req.body.remove===true)); }catch(e){next(e);} },
   async upload(req:AuthenticatedRequest,res:Response,next:NextFunction) { try{ ApiResponse.success(res,await catalogueService.upload(req.user!.id,req.body)); }catch(e){next(e);} },

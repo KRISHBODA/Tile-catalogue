@@ -15,6 +15,6 @@ export const CatalogueConstants = {
     CONFLICT: 'A design or option changed in another session. Reload and try again.',
     OPTION: 'Enter a valid option. Use width × height for sizes and a positive number for thickness.',
     MEDIA: 'Use PNG, JPEG, WebP, MP4 or WebM.',
-    MISSING_MEDIA: 'This media file could not be found.', LIMIT: 'Save between 1 and 100 designs at a time.', NOT_FOUND: 'The design was not found.',
+    MISSING_MEDIA: 'This media file could not be found.', LIMIT: 'Save between 1 and 100 designs at a time.', NOT_FOUND: 'The design was not found.', NOT_IN_TRASH: 'Only designs in Trash can be deleted forever.',
   },
 } as const;

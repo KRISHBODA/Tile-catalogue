@@ -19,6 +19,8 @@ export interface ICatalogueRepository {
   options(owner: string): Promise<CatalogueOption[]>;
   saveOption(owner: string, option: CatalogueOption, expected: number): Promise<CatalogueOption[]>;
   removeOption(owner: string, id: string, revision: number): Promise<CatalogueOption[]>;
+  deleteDesigns(owner: string, ids: string[]): Promise<void>;
+  removeMedia(owner: string, id: string): Promise<void>;
   putMedia(owner: string, id: string, bytes: Buffer): Promise<void>;
   readMedia(owner: string, id: string): Promise<Buffer>;
   mediaSize(owner: string, id: string): Promise<number>;

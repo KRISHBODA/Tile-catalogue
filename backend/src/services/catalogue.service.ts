@@ -57,6 +57,18 @@ export class CatalogueService {
     for(const id of new Set(designs.flatMap(d=>d.media.map(m=>m.id)))) { try { await this.repo.mediaSize(owner,id); } catch(error) { if((error as NodeJS.ErrnoException).code==='ENOENT')throw new BadRequestError(C.MESSAGES.MISSING_MEDIA);throw error; } }
     try { return await this.repo.save(owner,designs,expected); } catch { throw new ConflictError(C.MESSAGES.CONFLICT); }
   }
+  async deleteForever(owner:string, input:unknown) {
+    if(!Array.isArray(input)||!input.length||input.length>C.MAX_BATCH||input.some(id=>typeof id!=='string')) throw new BadRequestError(C.MESSAGES.LIMIT);
+    const ids=[...new Set(input as string[])], existing=await this.repo.list(owner);
+    const targets=ids.map(id=>existing.find(d=>d.id===id));
+    if(targets.some(d=>!d)) throw new NotFoundError(C.MESSAGES.NOT_FOUND);
+    if(targets.some(d=>!d!.deletedAt)) throw new BadRequestError(C.MESSAGES.NOT_IN_TRASH);
+    await this.repo.deleteDesigns(owner,ids);
+    // Remove files no other design still uses; a failed file removal never undoes the delete.
+    const kept=new Set(existing.filter(d=>!ids.includes(d.id)).flatMap(d=>d.media.map(m=>m.id)));
+    for(const id of new Set(targets.flatMap(d=>d!.media.map(m=>m.id)))) if(!kept.has(id)&&filePattern.test(id)) await this.repo.removeMedia(owner,id).catch(()=>undefined);
+    return {deleted:ids.length};
+  }
   async option(owner:string, raw:CatalogueOption, remove=false) {
     if(!raw||typeof raw!=='object') throw new BadRequestError(C.MESSAGES.OPTION);
     const old=(await this.repo.options(owner)).find(o=>o.id===raw.id);

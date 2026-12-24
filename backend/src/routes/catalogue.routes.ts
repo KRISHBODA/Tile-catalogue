@@ -6,6 +6,7 @@ const router: Router=Router();
 router.use(authenticate);
 router.get('/',c.list);
 router.post('/',c.save);
+router.post('/delete-forever',c.deleteForever);
 router.get('/options',c.options);
 router.post('/options',c.option);
 router.get('/history',history.list);

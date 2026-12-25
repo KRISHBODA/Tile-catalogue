@@ -222,3 +222,10 @@
 
 .danger{color:#b91c1c;border-color:#fca5a5}
 .danger:hover:not(:disabled){background:#fef2f2}
+
+/* Every popup covers the whole screen */
+.dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}
+.dialog[open]{display:flex;flex-direction:column}
+.dialog>.dialogBody{flex:1;min-height:0;max-height:none}
+.dialog>footer{margin:0}
+.listValues button[aria-pressed=false]:hover:not(:disabled){background:#ececec;color:#111}

@@ -60,7 +60,8 @@ export function Workspace(){
  const resetScroll=()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;setViewport(v=>({...v,top:0}));};
  const changeSearch=(value:string)=>{resetScroll();setPage(1);setSearch(value);resetSelection();};
  const applyFilters=(next:Filters)=>{resetScroll();setPage(1);setFilters(next);resetSelection();setFilterOpen(false);};
- async function save(changes:CatalogueDesign[]){if(changes.length>100)throw new Error(t('catalogue.batchLimit'));const saved=await catalogueService.save(changes);merge(saved);basket.remove(saved.filter(d=>d.deletedAt).map(d=>d.id));setNotice(t('catalogue.saved',{count:saved.length}));resetSelection();}
+ // The server takes 100 designs per request, so larger selections are sent in groups. Each group is shown as soon as it is saved.
+ async function save(changes:CatalogueDesign[]){for(let i=0;i<changes.length;i+=100){const saved=await catalogueService.save(changes.slice(i,i+100));merge(saved);basket.remove(saved.filter(d=>d.deletedAt).map(d=>d.id));}setNotice(t('catalogue.saved',{count:changes.length}));resetSelection();}
  async function saveInline(){if(!inline)return;setBusy(true);setError('');try{const changed=Object.values(inline).filter(d=>JSON.stringify(d)!==JSON.stringify(designs.find(x=>x.id===d.id)));if(changed.some(d=>!valid(d)))throw new Error(t('catalogue.invalid'));if(changed.length)await save(changed);setInline(null);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  const patchInline=(id:string,key:string,value:string)=>setInline(current=>current?{...current,[id]:{...current[id],[key]:value}}:current);
  const openAction=(mode:ActionMode)=>{if(mode!=='columns'&&!targets.length)return;setAction(mode);};

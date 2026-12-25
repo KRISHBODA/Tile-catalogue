@@ -312,7 +312,6 @@
     "editCell": "Edit {field} for {name}",
     "saved": "Saved {count} designs.",
     "saved_one": "Saved {count} design.",
-    "batchLimit": "Select up to 100 designs per save.",
     "retry": "Retry",
     "trash": "Trash",
     "backToDesigns": "Back to designs",

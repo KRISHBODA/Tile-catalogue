@@ -229,3 +229,6 @@
 .dialog>.dialogBody{flex:1;min-height:0;max-height:none}
 .dialog>footer{margin:0}
 .listValues button[aria-pressed=false]:hover:not(:disabled){background:#ececec;color:#111}
+.checkGrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.fieldGrid .checkGrid label{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:1px solid #ddd;border-radius:8px;cursor:pointer}
+.checkGrid input[type=checkbox]{margin:0;flex:none}

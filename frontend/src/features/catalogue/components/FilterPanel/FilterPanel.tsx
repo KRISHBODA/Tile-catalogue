@@ -5,15 +5,14 @@ import {swatchFor} from '../../utils/colours';
 import {readFavouriteSizes,writeFavouriteSizes} from '../../utils/favouriteSizes';
 import {useTranslation} from '@/context';
 import type {CatalogueDesign} from '../../types';
-import {mediaRoles} from '../../types';
-import {facetValues,emptyFilters,matches,type Filters} from '../../utils/model';
+import {facetValues,emptyFilters,matches,type Filters,shownMediaRoles} from '../../utils/model';
 import {Dialog} from '../Workspace/Dialog';
 import styles from '../Workspace/Workspace.module.css';
 export function FilterPanel({designs,filters,searchText,onApply,onClose}:{designs:CatalogueDesign[];filters:Filters;searchText:string;onApply:(v:Filters)=>void;onClose:()=>void}) {
  const [draft,setDraft]=useState(()=>structuredClone(filters));const {t}=useTranslation();const [search,setSearch]=useState<Record<string,string>>({});const [favourites,setFavourites]=useState<string[]>(readFavouriteSizes);
  const star=(size:string)=>setFavourites(current=>{const next=current.includes(size)?current.filter(v=>v!==size):[...current,size];writeFavouriteSizes(next);return next;});
  const keys=['size','collection','surface','body','tags','thickness','extraName','colours','status'];
- const extra=['showInPdf','private','has360',...mediaRoles.map(r=>'media:'+r),'availableSize','availableCollection','availableSurface','availableBody','availableThickness','inDisplay','bookmatch','border','borderShadow','background','hsnCode'];
+ const extra=['showInPdf','private','has360',...shownMediaRoles.map(r=>'media:'+r),'availableSize','availableCollection','availableSurface','availableBody','availableThickness','inDisplay','bookmatch','border','borderShadow','background','hsnCode'];
  const toggle=(key:string,value:string)=>setDraft(d=>({...d,values:{...d.values,[key]:(d.values[key]||[]).includes(value)?d.values[key].filter(v=>v!==value):[...(d.values[key]||[]),value]}}));
  return <Dialog title={t('catalogue.filters')} onClose={onClose} footer={<><span className={styles.count}>{t('catalogue.matchCount',{count:designs.filter(d=>matches(d,draft,searchText)).length})}</span><button onClick={()=>setDraft(emptyFilters())}>{t('catalogue.clearFilters')}</button><button className={styles.primary} onClick={()=>onApply(draft)}>{t('catalogue.applyFilters')}</button></>}><div className={styles.filters}>{keys.map(key=>{
  const values=[...new Set(designs.flatMap(d=>facetValues(d,key)).filter(Boolean))].sort((a,b)=>key==='size'&&favourites.includes(a)!==favourites.includes(b)?(favourites.includes(a)?-1:1):a.localeCompare(b,undefined,{numeric:true}));

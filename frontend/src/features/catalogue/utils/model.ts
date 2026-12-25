@@ -4,12 +4,16 @@ export const textFields=['name','code','size','collection','surface','body','thi
 export const boolFields=['showInPdf','private','has360','bookmatch','border','borderShadow','background','inDisplay'] as const;
 export const mainFields=['name','code','size','collection','surface','body','thickness','tags'] as const;
 export const groups=['size','collection','surface','body','tags','thickness'] as const;
-export const statuses=['Active','Inactive','Draft','Archived'];
+export const statuses=['Active','Inactive'];
+// Draft and Archived are no longer offered; designs still carrying them move to the nearest choice when edited.
+export const withCurrentStatus=(d:CatalogueDesign):CatalogueDesign=>({...structuredClone(d),status:d.status==='Draft'?'Active':d.status==='Archived'?'Inactive':d.status});
+// '3D view' duplicated '360 image', so it is not offered anywhere.
+export const shownMediaRoles=mediaRoles.filter(r=>r!=='3d');
 export type TextField=typeof textFields[number];
 export type BoolField=typeof boolFields[number];
 export const defaultColumns=['tile-face','preview','name','size','collection','surface','body','thickness','faces','status'];
-export const columnKeys=[...defaultColumns,...mediaRoles.filter(r=>!['tile-face','preview','channel','social-image','social-video'].includes(r)),'extraName','alternateName','bodyDetails','tags','colours','group','availableSize','availableCollection','availableSurface','availableBody','availableThickness','border','inDisplay','createdAt','updatedAt','uploadedBy','hsnCode','bookmatch','showInPdf','private','background','borderShadow'];
-export const blank=():CatalogueDesign=>({ ...Object.fromEntries(textFields.map(k=>[k,''])),...Object.fromEntries(boolFields.map(k=>[k,false])),id:'',revision:0,createdAt:'',updatedAt:'',uploadedBy:'',status:'Draft',size:'600 × 1200',thickness:'9',surface:'Matt',body:'Porcelain',media:[],variants:[] } as unknown as CatalogueDesign);
+export const columnKeys=[...defaultColumns,...shownMediaRoles.filter(r=>!['tile-face','preview','channel','social-image','social-video'].includes(r)),'extraName','alternateName','bodyDetails','tags','colours','group','availableSize','availableCollection','availableSurface','availableBody','availableThickness','border','inDisplay','createdAt','updatedAt','uploadedBy','hsnCode','bookmatch','showInPdf','private','background','borderShadow'];
+export const blank=():CatalogueDesign=>({ ...Object.fromEntries(textFields.map(k=>[k,''])),...Object.fromEntries(boolFields.map(k=>[k,false])),id:'',revision:0,createdAt:'',updatedAt:'',uploadedBy:'',status:'Active',size:'600 × 1200',thickness:'9',surface:'Matt',body:'Porcelain',media:[],variants:[] } as unknown as CatalogueDesign);
 export function display(d:CatalogueDesign,key:string):string {
  if(key==='faces')return String(d.media.filter(m=>m.role==='tile-face').length);
  if(mediaRoles.includes(key as never))return String(d.media.filter(m=>m.role===key).length);

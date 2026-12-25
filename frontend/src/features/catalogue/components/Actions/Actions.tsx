@@ -5,7 +5,7 @@ import {useTranslation} from '@/context';
 import {catalogueService} from '@/services/catalogueService';
 import type {CatalogueDesign} from '../../types';
 import {mediaRoles} from '../../types';
-import {columnKeys,csv,saveBlob,safeFileName} from '../../utils/model';
+import {columnKeys,csv,saveBlob,safeFileName,shownMediaRoles} from '../../utils/model';
 import {Dialog} from '../Workspace/Dialog';
 import styles from '../Workspace/Workspace.module.css';
 const missingMediaMessage='This media file could not be found.';
@@ -14,7 +14,7 @@ export function Actions({mode,designs,columns,onColumns,onSave,onClose}:{mode:Ac
  const {t}=useTranslation();const [keys,setKeys]=useState<string[]>(mode==='columns'?columns:mode==='download'?['tile-face','preview']:mode==='delete'?['design']:['name','size','collection','surface','body','thickness']);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const [broken,setBroken]=useState<{id:string;label:string}[]>([]);
- const choices=mode==='download'?[...mediaRoles]:mode==='delete'?['design','preview','tags','body','360','live-image','live-video']:columnKeys;
+ const choices=mode==='download'?[...shownMediaRoles]:mode==='delete'?['design','preview','tags','body','360','live-image','live-video']:columnKeys;
  const toggle=(key:string)=>setKeys(v=>mode==='delete'?[key]:v.includes(key)?v.filter(x=>x!==key):[...v,key]);
  const label=(key:string)=>mediaRoles.includes(key as never)?t('catalogue.roles.'+key):t('catalogue.fields.'+key);
  async function run(){setBusy(true);setError('');try{

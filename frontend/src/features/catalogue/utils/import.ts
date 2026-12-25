@@ -28,7 +28,7 @@ const roles: Record<string, MediaRole> = {
   '360': '360',
   social_image: 'social-image',
   social_video: 'social-video',
-  '3d': '3d',
+  '3d': '360',
 };
 // "LIVE IMAGE", "live-image" and "live_image" are the same folder.
 const roleOf = (folder: string): MediaRole | undefined => roles[folder.trim().toLowerCase().replace(/[\s_-]+/g, '_')];

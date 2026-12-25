@@ -406,7 +406,6 @@
       "surface": "Surface",
       "body": "Body",
       "thickness": "Thickness (mm)",
-      "extraName": "Extra name",
       "tags": "Tags",
       "colours": "Colours",
       "group": "Group",

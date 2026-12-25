@@ -302,7 +302,7 @@ export function CatalogueBuilder() {
   const visible = useMemo(
     () => {
       const filtered = products.filter((product) => {
-        const matchesSearch = `${product.name} ${product.extraName} ${product.collection} ${product.size} ${product.surface} ${product.body}`
+        const matchesSearch = `${product.name} ${product.alternateName} ${product.extraName} ${product.collection} ${product.size} ${product.surface} ${product.body}`
           .toLowerCase()
           .includes(query.toLowerCase());
         const matchesFacets = productFacets.every((facet) => {
@@ -781,7 +781,7 @@ export function CatalogueBuilder() {
                     )}
                     <div className={styles.productIdentity}>
                       <h2>{product.name}</h2>
-                      {product.extraName && <p>{product.extraName}</p>}
+                      {(product.alternateName || product.extraName) && <p>{product.alternateName || product.extraName}</p>}
                     </div>
                     {randomSlots.length > 0 && (
                       <div className={styles.randomFaceLegend}>

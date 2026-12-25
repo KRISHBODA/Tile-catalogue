@@ -46,35 +46,10 @@
   min-width: 0;
 }
 
-.logoIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #9f9f9f;
-  flex-shrink: 0;
-}
-
-.brandText {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.brandName {
-  font-size: 1.0625rem;
-  font-weight: 650;
-  color: #ffffff;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-}
-
-.brandSub {
-  font-size: 0.625rem;
-  color: #838383;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-top: 0.25rem;
-  font-weight: 600;
+.logo {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
 }
 
 /* 3-Horizontal Lines Hamburger Button in Sidebar Header */

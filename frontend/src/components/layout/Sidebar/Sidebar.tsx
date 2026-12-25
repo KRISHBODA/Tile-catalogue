@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -111,14 +112,14 @@ export function Sidebar({
                 className={styles.brand}
                 onClick={onCloseMobile}
               >
-                <div className={styles.logoIcon}>
-                  <Layers size={26} />
-                </div>
-
-                <div className={styles.brandText}>
-                  <span className={styles.brandName}>Tile Catalogue</span>
-                  <span className={styles.brandSub}>THE MATERIAL WORKSPACE</span>
-                </div>
+                <Image
+                  src="/brand/flais-granito-white.png"
+                  alt={t("common.brandName")}
+                  width={800}
+                  height={239}
+                  className={styles.logo}
+                  priority
+                />
               </Link>
 
               {/* 3 Horizontal Lines Toggle Button inside Left Sidebar Header */}

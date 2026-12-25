@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "Tile Catalogue",
+    "brandName": "Flais Granito",
     "workspace": "Studio workspace",
     "loading": "Loading...",
     "save": "Save",

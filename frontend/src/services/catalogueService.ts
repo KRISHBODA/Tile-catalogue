@@ -159,10 +159,22 @@ export const catalogueService={
  // onRetry is told about each retry so the screen can show the upload is waiting on the connection, not frozen.
  async upload(rawFile:File,onRetry?:(attempt:number)=>void) {
    const file=await ensureImageUnderLimit(rawFile);
-   const chunkSize=3*1024*1024, upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
-   for(let index=0;index<count;index++)await withRetry(()=>apiClient.request(base+'/media/uploads/'+upload+'/'+index,{method:'POST',timeoutMs:60000,headers:{'Content-Type':'application/octet-stream'},body:file.slice(index*chunkSize,(index+1)*chunkSize)}),onRetry);
-   const result=await withRetry(()=>apiClient.request<{id:string}>(base+'/media/uploads/'+upload+'/finish',{method:'POST',timeoutMs:120000,body:JSON.stringify({count,size:file.size})}),onRetry);
-   return result.id;
+   const chunkSize=3*1024*1024;
+   const send=(path:string,body:BodyInit,timeoutMs:number,type?:string)=>withRetry(()=>apiClient.request<{id:string}>(base+path,{method:'POST',timeoutMs,headers:type?{'Content-Type':type}:undefined,body}),onRetry);
+   let id:string;
+   // A file that fits in one piece goes in a single request: the server then stores it once, with nothing to reassemble.
+   if(file.size<=chunkSize)id=(await send('/media',file,120000,'application/octet-stream')).id;
+   else{
+     const upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
+     // Larger files are cut into pieces, which are sent together rather than one after another.
+     let next=0;
+     const worker=async()=>{while(next<count){const index=next++;await send('/media/uploads/'+upload+'/'+index,file.slice(index*chunkSize,(index+1)*chunkSize),60000,'application/octet-stream');}};
+     await Promise.all(Array.from({length:Math.min(3,count)},worker));
+     id=(await send('/media/uploads/'+upload+'/finish',JSON.stringify({count,size:file.size}),120000)).id;
+   }
+   // The browser already holds this file, so show it from memory instead of downloading it back.
+   blobs.set(id,Promise.resolve(URL.createObjectURL(file)));
+   return id;
  },
  blob:mediaResponse,
  // Which of these media ids have no file on the server any more (a 404 on its info endpoint).

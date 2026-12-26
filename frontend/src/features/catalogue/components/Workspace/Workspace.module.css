@@ -230,3 +230,5 @@
 .upload:focus-within{outline:2px solid #111;outline-offset:3px}
 .importBackground{position:fixed;right:20px;bottom:20px;z-index:50;width:min(400px,calc(100vw - 40px));padding:14px;border:1px solid #ddd;border-radius:12px;background:#fff;box-shadow:0 12px 40px rgb(0 0 0 / 18%);display:grid;gap:8px}
 .importBackground p{margin:0}
+.importDefaults{margin:14px 0;padding:12px 16px;border:1px solid #e2e2e2;border-radius:10px}.importDefaults summary{cursor:pointer;font-weight:500}.importDefaults[open] summary{margin-bottom:8px}
+.importFallback{color:#8a8a8a}

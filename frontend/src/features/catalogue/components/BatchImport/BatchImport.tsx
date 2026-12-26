@@ -42,16 +42,17 @@ function formatEta(seconds: number): string {
 
 export function BatchImport({designs,options,onSaved,onComplete,onClose}:{designs:CatalogueDesign[];options:CatalogueOption[];onSaved:(d:CatalogueDesign[])=>void;onComplete?:(count:number)=>void;onClose:()=>void}) {
  const {t}=useTranslation();
- const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(blank),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
+ const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(()=>({...blank(),collection:t('catalogue.importDefaultCollection')})),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
  const [stats,setStats]=useState<UploadStats|null>(null);
  const [quality,setQuality]=useState<'original'|'fast'>('original'),[background,setBackground]=useState(false);
  const [rowState,setRowState]=useState<Record<string,{status:'queued'|'uploading'|'saved';done?:number;total?:number}>>({});
 
  useEffect(()=>{if(error)toast.error(error);},[error]);
 
+ const namesOf=(group:string)=>options.filter(o=>o.group===group).map(o=>o.value);
  async function stage(files:File[]) {
   setBusy(true);setError('');setStats(null);setRowState({});
-  try{const r=await prepareImport(files,setProgress);setItems(r.items);setIgnored(r.ignored);}
+  try{const r=await prepareImport(files,setProgress,{surface:namesOf('surface'),body:namesOf('body'),collection:namesOf('collection')});setItems(r.items);setIgnored(r.ignored);}
   catch(e){setError((e as Error).message==='IMPORT_LIMIT'?t('catalogue.importLimit'):(e as Error).message);}
   finally{setBusy(false);setProgress('');}
  }
@@ -63,6 +64,17 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
  // Use the library's own spelling of a finish or collection when the folder name matches one ("MATT" -> "Matt").
  const known=(group:string,value:string)=>value?options.find(o=>o.group===group&&o.value.trim().toLowerCase()===value.toLowerCase())?.value??value:value;
 
+ // What the folders and file names say about a design, falling back to the shared values for anything they leave out.
+ const specsOf=(item:ImportItem)=>({
+  size:item.size||defaults.size,
+  thickness:item.thickness||defaults.thickness,
+  collection:known('collection',item.collection)||defaults.collection,
+  surface:known('surface',item.surface)||defaults.surface,
+  body:known('body',item.body)||defaults.body,
+ });
+ const specColumns=['size','collection','surface','body','thickness'] as const;
+ const filled=items.some(i=>!existing(i)&&specColumns.some(k=>!i[k]));
+
  async function run() {
   setBusy(true);setError('');
   window.addEventListener('beforeunload',warnBeforeLeaving);
@@ -70,9 +82,10 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
   const saved:CatalogueDesign[]=[];
   const pendingNames:string[]=[];
   try {
-   if(!valid({...defaults,name:'import',code:'import'}))throw new Error(t('catalogue.invalid'));
    let done=0;
    const targets=items.filter(item=>!existing(item)?.deletedAt&&!(existing(item)&&duplicate==='skip'));
+   const incomplete=targets.find(item=>!existing(item)&&!valid({...defaults,...specsOf(item),name:item.name}));
+   if(incomplete)throw new Error(t('catalogue.importInvalid',{name:incomplete.name}));
    if(!targets.length){setProgress(t('catalogue.allSkipped'));return;}
 
    const totalFiles=targets.reduce((n,i)=>n+i.files.length,0);
@@ -102,12 +115,7 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
     const old=existing(item);
     const d=old?structuredClone(old):{...structuredClone(defaults),name:item.name,code:crypto.randomUUID()};
     // Specs read from the folders win over the defaults for new designs.
-    if(!old){
-     if(item.size)d.size=item.size;
-     if(item.thickness)d.thickness=item.thickness;
-     if(item.surface)d.surface=known('surface',item.surface);
-     if(item.collection)d.collection=known('collection',item.collection);
-    }
+    if(!old)Object.assign(d,specsOf(item));
     return {item,d,ids:new Array<string>(item.files.length),finished:0};
    });
    const queue=jobs.flatMap(job=>job.item.files.map((entry,idx)=>({job,entry,idx})));
@@ -190,7 +198,6 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
 
  return <Dialog title={t('catalogue.importTitle')} onClose={onClose} busy={busy} footer={<><span className={styles.count}>{progress}</span>{busy&&stats&&<button type="button" onClick={()=>setBackground(true)}>{t('catalogue.importBackground')}</button>}<button disabled={busy} onClick={onClose}>{t('common.close')}</button><button className={styles.primary} disabled={busy||!items.length} onClick={()=>void run()}>{t('catalogue.importNow')}</button></>}>
  {error&&<div role="alert" className={styles.error}>{error}</div>}<p>{t('catalogue.folderHelp')}</p><p className={styles.subtle}>{t('catalogue.importLimit')}</p>
- <div className={styles.fieldGrid}>{groups.map(key=><label key={key}>{t('catalogue.fields.'+key)}<input value={defaults[key]} list={'import-'+key} onChange={e=>{setError('');setDefaults({...defaults,[key]:e.target.value});}}/><datalist id={'import-'+key}>{options.filter(o=>o.group===key).map(o=><option key={o.id} value={o.value}/>)}</datalist></label>)}<label>{t('catalogue.duplicates')}<select value={duplicate} onChange={e=>setDuplicate(e.target.value)}><option value="skip">{t('catalogue.skipExisting')}</option><option value="append">{t('catalogue.appendMedia')}</option></select></label><label>{t('catalogue.importQuality')}<select value={quality} disabled={busy} onChange={e=>setQuality(e.target.value as 'original'|'fast')}><option value="original">{t('catalogue.importQualityOriginal')}</option><option value="fast">{t('catalogue.importQualityFast')}</option></select></label><label><input type="checkbox" checked={defaults.bookmatch} onChange={e=>setDefaults({...defaults,bookmatch:e.target.checked})}/>{t('catalogue.fields.bookmatch')}</label></div>
  {progressCard}
  <div className={styles.upload} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void stage(Array.from(e.dataTransfer.files));}}>
   <div className={styles.uploadActions}>
@@ -198,7 +205,12 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
    <label className={styles.uploadBtn}><FolderUp size={16}/>{t('catalogue.chooseFolder')}<input className={styles.hiddenFileInput} type="file" {...({webkitdirectory:'',directory:''} as InputHTMLAttributes<HTMLInputElement>)} multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label>
   </div>
  </div>
+ <div className={styles.fieldGrid}><label>{t('catalogue.duplicates')}<select value={duplicate} onChange={e=>setDuplicate(e.target.value)}><option value="skip">{t('catalogue.skipExisting')}</option><option value="append">{t('catalogue.appendMedia')}</option></select></label><label>{t('catalogue.importQuality')}<select value={quality} disabled={busy} onChange={e=>setQuality(e.target.value as 'original'|'fast')}><option value="original">{t('catalogue.importQualityOriginal')}</option><option value="fast">{t('catalogue.importQualityFast')}</option></select></label></div>
+ <details className={styles.importDefaults}><summary>{t('catalogue.importDefaults')}</summary><p className={styles.subtle}>{t('catalogue.importDefaultsHelp')}</p>
+ <div className={styles.fieldGrid}>{groups.map(key=><label key={key}>{t('catalogue.fields.'+key)}<input value={defaults[key]} list={'import-'+key} onChange={e=>{setError('');setDefaults({...defaults,[key]:e.target.value});}}/><datalist id={'import-'+key}>{options.filter(o=>o.group===key).map(o=><option key={o.id} value={o.value}/>)}</datalist></label>)}<label><input type="checkbox" checked={defaults.bookmatch} onChange={e=>setDefaults({...defaults,bookmatch:e.target.checked})}/>{t('catalogue.fields.bookmatch')}</label></div>
+ </details>
  <p role="status">{t('catalogue.importReview',{count:items.length,ignored})}{!!items.length&&` · ${formatSize(items.reduce((n,i)=>n+sizeOf(i),0))}`}</p>
- {!!items.length&&<table className={styles.importTable}><thead><tr><th>{t('catalogue.fields.name')}</th><th>{t('catalogue.fields.size')}</th><th>{t('catalogue.fields.surface')}</th><th>{t('catalogue.files')}</th><th>{t('catalogue.result')}</th></tr></thead><tbody>{items.map(i=><tr key={i.key}><td><div>{i.name}</div><div className={styles.subtle}>{i.files.slice(0,3).map(f=>f.file.name).join(', ')}{i.files.length>3?` (+${i.files.length-3})`:''}</div></td><td>{i.size?`${i.size}${i.thickness?` · ${i.thickness} mm`:''}`:'—'}</td><td>{i.surface?`${known('surface',i.surface)}${i.collection?` · ${i.collection}`:''}`:'—'}</td><td>{i.files.length}</td><td>{renderAction(i)}</td></tr>)}</tbody></table>}
+ {filled&&<p className={styles.subtle}>{t('catalogue.importFilled')}</p>}
+ {!!items.length&&<table className={styles.importTable}><thead><tr><th>{t('catalogue.fields.name')}</th>{specColumns.map(k=><th key={k}>{t('catalogue.fields.'+k)}</th>)}<th>{t('catalogue.files')}</th><th>{t('catalogue.result')}</th></tr></thead><tbody>{items.map(i=>{const specs=specsOf(i);return <tr key={i.key}><td><div>{i.name}</div><div className={styles.subtle}>{i.files.slice(0,3).map(f=>f.file.name).join(', ')}{i.files.length>3?` (+${i.files.length-3})`:''}</div></td>{specColumns.map(k=><td key={k} className={i[k]?undefined:styles.importFallback}>{specs[k]}{!i[k]&&specs[k]&&' *'}</td>)}<td>{i.files.length}</td><td>{renderAction(i)}</td></tr>;})}</tbody></table>}
  </Dialog>;
 }

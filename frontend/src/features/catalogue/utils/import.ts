@@ -8,6 +8,7 @@ export interface ImportItem {
   size: string;
   thickness: string;
   surface: string;
+  body: string;
   collection: string;
   files: { file: File; role: MediaRole }[];
 }
@@ -36,6 +37,18 @@ const roleOf = (folder: string): MediaRole | undefined => roles[folder.trim().to
 const wrapperFolder = /^(?:new folder(?: with items)?|untitled folder|archive)(?:\s*\d+)?$/i;
 const sizeFolder = /(\d{2,5})\s*[x×]\s*(\d{2,5})/i;
 const junkFile = /^(?:thumbs\.db|desktop\.ini|\..*)$/i;
+// Words that make up finish names; a folder built only from these ("MATT", "High Gloss") is a finish, not a design.
+const finishWords = new Set(['matt', 'matte', 'glossy', 'gloss', 'high', 'super', 'semi', 'polished', 'satin', 'carving', 'sugar', 'lappato', 'rustic', 'rocker', 'punch', 'structured', 'honed', 'finish', 'surface']);
+const finishModifiers = new Set(['high', 'super', 'semi', 'finish', 'surface']);
+const bodyNames = new Set(['porcelain', 'ceramic', 'full body', 'fullbody', 'white body', 'double charge', 'gvt', 'pgvt']);
+const plain = (value: string) => value.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+const thicknessIn = (value: string) => value.match(/(?:^|[^\d.])(\d{1,2}(?:\.\d+)?)\s*mm\b/i)?.[1] ?? '';
+const withoutThickness = (value: string) => tidy(value.replace(/(^|[^\d.])\d{1,2}(?:\.\d+)?\s*mm\b/gi, '$1').replace(/^[\s_-]+|[\s_-]+$/g, ''));
+const faceSuffix = /(?:[_-](?:(?:face|random|f|r)[\s_-]*)?\d+|\s(?:face|f|r)\s?\d+)$/i;
+
+/** Values already in the library, so its own finishes, bodies and collections are recognised in folder names. */
+export interface KnownNames { surface: string[]; body: string[]; collection: string[] }
+
 const tidy = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 const supported = /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico|tiff?|mp4|webm)$/i;
@@ -113,6 +126,7 @@ async function pdfToImages(
 export async function prepareImport(
   files: File[],
   onProgress?: (message: string) => void,
+  known: KnownNames = { surface: [], body: [], collection: [] },
 ): Promise<{ items: ImportItem[]; ignored: number }> {
   const entries: { path: string; file: File }[] = [];
   let ignored = 0;
@@ -150,6 +164,29 @@ export async function prepareImport(
     }
   }
 
+  const surfaces = new Set(known.surface.map(plain)), bodies = new Set(known.body.map(plain)), collections = new Set(known.collection.map(plain));
+  const isFinish = (value: string) => {
+    const words = plain(value).split(' ');
+    return surfaces.has(plain(value)) || (words.every((w) => finishWords.has(w)) && words.some((w) => !finishModifiers.has(w)));
+  };
+  const isBody = (value: string) => bodies.has(plain(value)) || bodyNames.has(plain(value));
+  // File names such as 1200X1800_9MM_CARVING_ATENA BEIGE_F1.jpg carry the same details as folders.
+  const readFileName = (fileName: string) => {
+    const base = fileName.replace(/\.[^.]+$/, '');
+    const found = base.match(/^\s*(\d{2,5})\s*[x×]\s*(\d{2,5})(?:\s*mm)?(?:[\s_-]+|$)(.*)$/i);
+    if (!found) return null;
+    const words = found[3].split('_').map(tidy).filter(Boolean);
+    let thickness = '', surface = '', body = '';
+    while (words.length) {
+      if (!thickness && /^\d{1,2}(?:\.\d+)?\s*mm$/i.test(words[0])) thickness = thicknessIn(words.shift()!);
+      else if (!surface && isFinish(words[0])) surface = words.shift()!;
+      else if (!body && isBody(words[0])) body = words.shift()!;
+      else break;
+    }
+    const name = tidy(words.join('_').replace(faceSuffix, '').replace(/_/g, ' '));
+    return { size: `${found[1]} × ${found[2]}`, thickness, surface, body, name: /^(?:face|random|f|r)?\s*\d{0,2}$/i.test(name) ? '' : name };
+  };
+
   const grouped = new Map<string, ImportItem>();
   for (const { path, file } of entries) {
     const parts = path.split('/').filter(Boolean);
@@ -170,23 +207,58 @@ export async function prepareImport(
     if (/\.(mp4|webm)$/i.test(file.name)) role = role === 'social-video' ? 'social-video' : 'live-video';
     const levels = dirs.filter((folder) => !wrapperFolder.test(folder));
     const sizeAt = levels.findIndex((folder) => sizeFolder.test(folder));
-    const designIsFolder = levels.length > 0 && levels.length - 1 !== sizeAt;
-    const name = designIsFolder ? levels[levels.length - 1] : tidy(file.name.replace(/\.[^.]+$/, '').replace(/[_-](?:face[_-]?)?\d+$/i, ''));
-    const above = designIsFolder ? levels.slice(0, -1) : levels;
-    let size = '';
-    let thickness = '';
-    if (sizeAt >= 0) {
-      const found = levels[sizeAt].match(sizeFolder)!;
-      size = `${found[1]} × ${found[2]}`;
-      thickness = levels[sizeAt].replace(sizeFolder, ' ').match(/(?:^|[^\d.])(\d{1,2}(?:\.\d+)?)\s*mm\b/i)?.[1] ?? '';
+    const coded = readFileName(file.name);
+    // The last folder is the design, unless it only gives a size, thickness, finish or body, or the file name
+    // carries a full description of a different design (many designs lying loose in one folder).
+    const last = levels[levels.length - 1] ?? '';
+    const describes = (folder: string) => isFinish(folder) || isBody(folder) || !withoutThickness(folder);
+    const above = levels.slice(0, -1);
+    const finishTwice = isFinish(last) && above.some(isFinish);
+    const looseCoded = Boolean(sizeAt < 0 && coded?.name && !plain(coded.name).includes(plain(last)));
+    const designIsFolder = levels.length > 0 && levels.length - 1 !== sizeAt && !looseCoded && (finishTwice || !describes(last));
+    const name = designIsFolder ? last : coded?.name || tidy(file.name.replace(/\.[^.]+$/, '').replace(faceSuffix, ''));
+    const spec = designIsFolder ? above : levels;
+    let size = '', thickness = '', surface = '', body = '';
+    const before: string[] = [], after: string[] = [];
+    spec.forEach((folder, index) => {
+      let rest = folder;
+      if (index === sizeAt) {
+        const found = folder.match(sizeFolder)!;
+        size = `${found[1]} × ${found[2]}`;
+        rest = folder.replace(sizeFolder, ' ').replace(/^\s*mm\b/i, ' ');
+      }
+      thickness = thicknessIn(rest) || thickness;
+      rest = withoutThickness(rest);
+      if (!rest) return;
+      if (isFinish(rest)) surface = rest;
+      else if (isBody(rest)) body = rest;
+      // Other words beside the size ("1200x1800 PGVT NEW") are notes, not a collection.
+      else if (index !== sizeAt) (sizeAt >= 0 && index > sizeAt ? after : before).push(rest);
+    });
+    // In size / finish / design, the folder right above the design is the finish even when its name is new to us.
+    if (!surface && !coded?.surface && after.length && designIsFolder && !collections.has(plain(after[after.length - 1]))) surface = after.pop()!;
+    if (!designIsFolder && coded) {
+      size ||= coded.size;
+      thickness ||= coded.thickness;
+      surface ||= coded.surface;
+      body ||= coded.body;
     }
-    const after = sizeAt >= 0 ? above.slice(sizeAt + 1) : above;
-    const surface = after[after.length - 1] ?? '';
-    // Folders between the size and the finish (e.g. 600x1200 / ENDLESS / GLOSSY) name the collection.
-    const collection = sizeAt >= 0 ? after.slice(0, -1).join(' ') : '';
+    // Folders between the size and the finish (e.g. 600x1200 / ENDLESS / GLOSSY) name the collection, else the one above the size.
+    const collection = after.join(' ') || before[before.length - 1] || '';
     const key = [size, surface, name].join('|').toLowerCase();
-    if (!grouped.has(key)) grouped.set(key, { key, name, size, thickness, surface, collection, files: [] });
+    if (!grouped.has(key)) grouped.set(key, { key, name, size, thickness, surface, body, collection, files: [] });
     grouped.get(key)!.files.push({ file, role });
+  }
+  // Fill what the folders left out from the photos' own names.
+  for (const item of grouped.values()) {
+    for (const { file } of item.files) {
+      const coded = readFileName(file.name);
+      if (!coded) continue;
+      item.size ||= coded.size;
+      item.thickness ||= coded.thickness;
+      item.surface ||= coded.surface;
+      item.body ||= coded.body;
+    }
   }
   // Faces in name order (F1, F2, F3 … F10), whatever order the browser listed the folder in.
   for (const item of grouped.values()) item.files.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));

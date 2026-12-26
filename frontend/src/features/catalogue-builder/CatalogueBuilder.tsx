@@ -333,7 +333,7 @@ export function CatalogueBuilder() {
       if (facet === 'size' || facet === 'surface' || facet === 'body') base.push(...product.variants.map((variant) => variant[facet]));
       return base;
     });
-    return [facet, Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
+    return [facet, [...new Map(values.map((v) => [v.toLowerCase(), v])).values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
   })) as Record<ProductFacet, string[]>, [products]);
 
   const chosenProducts = products.filter((product) => selected.includes(product.id));

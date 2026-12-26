@@ -14,6 +14,9 @@ export type TextField=typeof textFields[number];
 export type BoolField=typeof boolFields[number];
 export const defaultColumns=['tile-face','preview','name','size','collection','surface','body','thickness','faces','status'];
 export const columnKeys=[...defaultColumns,...shownMediaRoles.filter(r=>!['tile-face','preview','channel','social-image','social-video'].includes(r)),'alternateName','bodyDetails','tags','colours','group','availableSize','availableCollection','availableSurface','availableBody','availableThickness','border','inDisplay','createdAt','updatedAt','uploadedBy','hsnCode','bookmatch','showInPdf','private','background','borderShadow'];
+// Left out of the table's column picker as not needed there; Export can still include them.
+const hiddenTableColumns=['closeup','bodyDetails','colours','group','border','hsnCode','private','background','borderShadow'];
+export const tableColumnKeys=columnKeys.filter(k=>!hiddenTableColumns.includes(k));
 export const blank=():CatalogueDesign=>({ ...Object.fromEntries(textFields.map(k=>[k,''])),...Object.fromEntries(boolFields.map(k=>[k,false])),id:'',revision:0,createdAt:'',updatedAt:'',uploadedBy:'',status:'Active',size:'600 × 1200',thickness:'9',surface:'Matt',body:'Porcelain',media:[],variants:[] } as unknown as CatalogueDesign);
 export function display(d:CatalogueDesign,key:string):string {
  if(key==='faces')return String(d.media.filter(m=>m.role==='tile-face').length);

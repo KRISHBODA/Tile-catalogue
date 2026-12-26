@@ -9,7 +9,7 @@ import {APP_ROUTES} from '@/constants/routes.constants';
 import {catalogueService} from '@/services/catalogueService';
 import {mediaRoles} from '../../types';
 import type {CatalogueDesign,CatalogueOption,CatalogueMedia} from '../../types';
-import {defaultColumns,columnKeys,display,emptyFilters,matches,sortDesigns,valid,type Filters,mainFields,textFields,boolFields,statuses,withCurrentStatus} from '../../utils/model';
+import {defaultColumns,tableColumnKeys,display,emptyFilters,matches,sortDesigns,valid,type Filters,mainFields,textFields,boolFields,statuses,withCurrentStatus} from '../../utils/model';
 import {DesignEditor} from '../DesignEditor/DesignEditor';
 import {FilterPanel} from '../FilterPanel/FilterPanel';
 import {BatchImport} from '../BatchImport/BatchImport';
@@ -58,7 +58,7 @@ export function Workspace(){
  const merge=(saved:CatalogueDesign[])=>setDesigns(old=>[...saved,...old.filter(d=>!saved.some(s=>s.id===d.id))]);
  async function load(){setLoading(true);setError('');void catalogueService.options().then(setOptions).catch(e=>setError((e as Error).message));try{setDesigns(await catalogueService.list());}catch(e){setError((e as Error).message);}finally{setLoading(false);}}
  useEffect(()=>{if(!isAuthenticated)return;let active=true;catalogueService.list().then(d=>{if(active)setDesigns(d);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});catalogueService.options().then(o=>{if(active)setOptions(o);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;catalogueService.clearMedia();};},[isAuthenticated]);
- useEffect(()=>{Promise.resolve().then(()=>{try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(Array.isArray(saved))setColumns(['name',...saved.filter((k:unknown)=>typeof k==='string'&&k!=='name'&&columnKeys.includes(k))]);}catch{}});},[]);
+ useEffect(()=>{Promise.resolve().then(()=>{try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(Array.isArray(saved))setColumns(['name',...saved.filter((k:unknown)=>typeof k==='string'&&k!=='name'&&tableColumnKeys.includes(k))]);}catch{}});},[]);
  useEffect(()=>{if(allRef.current)allRef.current.indeterminate=selected.length>0&&selected.length<visible.length;},[selected.length,visible.length]);
  const applyColumns=(keys:string[])=>{setColumns(keys);localStorage.setItem(storageKey,JSON.stringify(keys));};
  const resetScroll=()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;setViewport(v=>({...v,top:0}));};

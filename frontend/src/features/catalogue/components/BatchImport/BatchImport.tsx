@@ -59,7 +59,8 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
 
  // A design already in the library is the same one only if name, size and finish agree (when the folders gave a size or finish).
  const sizeKey=(value:string)=>value.toLowerCase().replace(/mm|\s/g,'').replace('×','x');
- const existing=(item:ImportItem)=>designs.find(d=>d.name.trim().toLowerCase()===item.name.toLowerCase()&&(!item.size||sizeKey(d.size)===sizeKey(item.size))&&(!item.surface||d.surface.trim().toLowerCase()===item.surface.toLowerCase()));
+ // Removed designs stay on the server as trash but no longer count, so a folder can be imported again after its designs were removed.
+ const existing=(item:ImportItem)=>designs.find(d=>!d.deletedAt&&d.name.trim().toLowerCase()===item.name.toLowerCase()&&(!item.size||sizeKey(d.size)===sizeKey(item.size))&&(!item.surface||d.surface.trim().toLowerCase()===item.surface.toLowerCase()));
  const sizeOf=(item:ImportItem)=>item.files.reduce((n,f)=>n+f.file.size,0);
  // Use the library's own spelling of a finish or collection when the folder name matches one ("MATT" -> "Matt").
  const known=(group:string,value:string)=>value?options.find(o=>o.group===group&&o.value.trim().toLowerCase()===value.toLowerCase())?.value??value:value;
@@ -83,7 +84,7 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
   const pendingNames:string[]=[];
   try {
    let done=0;
-   const targets=items.filter(item=>!existing(item)?.deletedAt&&!(existing(item)&&duplicate==='skip'));
+   const targets=items.filter(item=>!(existing(item)&&duplicate==='skip'));
    const incomplete=targets.find(item=>!existing(item)&&!valid({...defaults,...specsOf(item),name:item.name}));
    if(incomplete)throw new Error(t('catalogue.importInvalid',{name:incomplete.name}));
    if(!targets.length){setProgress(t('catalogue.allSkipped'));return;}
@@ -173,7 +174,7 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
  })();
 
  const renderAction=(i:ImportItem)=>{
-  const skip=Boolean(existing(i)&&(duplicate==='skip'||existing(i)?.deletedAt));
+  const skip=Boolean(existing(i)&&duplicate==='skip');
   if(skip)return <span className={`${styles.importPill} ${styles.pillSkipped}`}>{t('catalogue.willSkip')}</span>;
   const state=rowState[i.key];
   if(state?.status==='saved')return <span className={`${styles.importPill} ${styles.pillSaved}`}><Check size={13}/>{t('catalogue.statusSaved')}</span>;

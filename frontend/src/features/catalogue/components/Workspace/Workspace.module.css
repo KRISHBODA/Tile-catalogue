@@ -233,3 +233,5 @@
 .fieldGrid .checkGrid label{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:1px solid #ddd;border-radius:8px;cursor:pointer}
 .checkGrid input[type=checkbox]{margin:0;flex:none}
 .upload:focus-within{outline:2px solid #111;outline-offset:3px}
+.importBackground{position:fixed;right:20px;bottom:20px;z-index:50;width:min(400px,calc(100vw - 40px));padding:14px;border:1px solid #ddd;border-radius:12px;background:#fff;box-shadow:0 12px 40px rgb(0 0 0 / 18%);display:grid;gap:8px}
+.importBackground p{margin:0}

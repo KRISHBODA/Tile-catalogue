@@ -36,3 +36,32 @@ export async function fitImageForUpload(file: File): Promise<File> {
   }
   return file;
 }
+
+// Fast import: photos are re-encoded to a screen- and catalogue-friendly size before they are sent.
+const FAST_MAX_SIDE = 2560;
+const FAST_QUALITY = 0.85;
+const FAST_SKIP_BYTES = 700 * 1024;
+
+export async function shrinkForFastUpload(file: File): Promise<File> {
+  if (!/\.(png|jpe?g|webp)$/i.test(file.name) || file.size <= FAST_SKIP_BYTES) return file;
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, FAST_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.imageSmoothingQuality = 'high';
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await toBlob(canvas, FAST_QUALITY);
+    canvas.width = 0;
+    canvas.height = 0;
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } finally {
+    bitmap.close();
+  }
+}

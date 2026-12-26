@@ -7,13 +7,15 @@ import {catalogueService} from '@/services/catalogueService';
 import type {CatalogueDesign,CatalogueOption} from '../../types';
 import {blank,groups,valid} from '../../utils/model';
 import {prepareImport,type ImportItem} from '../../utils/import';
-import {fitImageForUpload} from '../../utils/image';
+import {fitImageForUpload,shrinkForFastUpload} from '../../utils/image';
 import {Dialog} from '../Workspace/Dialog';
 import styles from '../Workspace/Workspace.module.css';
 
 interface UploadStats {
   filesDone: number;
   filesTotal: number;
+  bytesDone: number;
+  bytesTotal: number;
   designsSaved: number;
   designsTotal: number;
   activeName: string;
@@ -24,8 +26,12 @@ interface UploadStats {
   startedAt: number;
 }
 
-// Photos uploaded at the same time within one design.
-const uploadWorkers=4;
+// Photos prepared and uploaded at the same time, across all designs.
+const uploadWorkers=6;
+
+const formatSize = (bytes: number): string =>
+  bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+const warnBeforeLeaving = (e: BeforeUnloadEvent) => e.preventDefault();
 
 function formatEta(seconds: number): string {
   if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`;
@@ -38,6 +44,7 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
  const {t}=useTranslation();
  const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(blank),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
  const [stats,setStats]=useState<UploadStats|null>(null);
+ const [quality,setQuality]=useState<'original'|'fast'>('original'),[background,setBackground]=useState(false);
  const [rowState,setRowState]=useState<Record<string,{status:'queued'|'uploading'|'saved';done?:number;total?:number}>>({});
 
  useEffect(()=>{if(error)toast.error(error);},[error]);
@@ -52,11 +59,13 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
  // A design already in the library is the same one only if name, size and finish agree (when the folders gave a size or finish).
  const sizeKey=(value:string)=>value.toLowerCase().replace(/mm|\s/g,'').replace('×','x');
  const existing=(item:ImportItem)=>designs.find(d=>d.name.trim().toLowerCase()===item.name.toLowerCase()&&(!item.size||sizeKey(d.size)===sizeKey(item.size))&&(!item.surface||d.surface.trim().toLowerCase()===item.surface.toLowerCase()));
+ const sizeOf=(item:ImportItem)=>item.files.reduce((n,f)=>n+f.file.size,0);
  // Use the library's own spelling of a finish or collection when the folder name matches one ("MATT" -> "Matt").
  const known=(group:string,value:string)=>value?options.find(o=>o.group===group&&o.value.trim().toLowerCase()===value.toLowerCase())?.value??value:value;
 
  async function run() {
   setBusy(true);setError('');
+  window.addEventListener('beforeunload',warnBeforeLeaving);
   const pending:CatalogueDesign[]=[];
   const saved:CatalogueDesign[]=[];
   const pendingNames:string[]=[];
@@ -71,7 +80,7 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
    const initialRows:Record<string,{status:'queued'|'uploading'|'saved';done?:number;total?:number}>={};
    for(const item of targets)initialRows[item.key]={status:'queued'};
    setRowState(initialRows);
-   setStats({filesDone:0,filesTotal:totalFiles,designsSaved:0,designsTotal:targets.length,activeName:targets[0].name,activeFileIndex:0,activeFileTotal:targets[0].files.length,retryAttempt:0,savingBatch:false,startedAt});
+   setStats({filesDone:0,filesTotal:totalFiles,bytesDone:0,bytesTotal:targets.reduce((n,i)=>n+sizeOf(i),0),designsSaved:0,designsTotal:targets.length,activeName:targets[0].name,activeFileIndex:0,activeFileTotal:targets[0].files.length,retryAttempt:0,savingBatch:false,startedAt});
 
    const flushBatch=async()=>{
     if(!pending.length)return;
@@ -88,10 +97,10 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
     setStats(s=>s?{...s,designsSaved:saved.length,savingBatch:false}:s);
    };
 
-   for(const item of targets){
+   // Photos of all designs share one pool of workers, so no upload slot waits for a single design to finish.
+   const jobs=targets.map(item=>{
     const old=existing(item);
     const d=old?structuredClone(old):{...structuredClone(defaults),name:item.name,code:crypto.randomUUID()};
-    if(old&&old.deletedAt)continue;
     // Specs read from the folders win over the defaults for new designs.
     if(!old){
      if(item.size)d.size=item.size;
@@ -99,39 +108,42 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
      if(item.surface)d.surface=known('surface',item.surface);
      if(item.collection)d.collection=known('collection',item.collection);
     }
-    const rowKey=item.key;
-
-    // Each upload step waits about a second on the server, so a few photos go up at the same time. Order is kept.
-    const ids:string[]=new Array(item.files.length);
-    let next=0,finished=0,failed=false;
-    const worker=async()=>{
-     while(!failed&&next<item.files.length){
-      const idx=next++;
-      const entry=item.files[idx];
-      const label={current:++done,total:totalFiles,name:item.name};
-      setProgress(t('catalogue.importProgress',label));
-      setRowState(prev=>({...prev,[rowKey]:{status:'uploading',done:finished+1,total:item.files.length}}));
-      setStats(s=>s?{...s,activeName:item.name,activeFileIndex:Math.min(item.files.length,finished+1),activeFileTotal:item.files.length}:s);
-      const onRetry=(attempt:number)=>{
-       setProgress(t('catalogue.importRetrying',{...label,attempt}));
-       setStats(s=>s?{...s,retryAttempt:attempt}:s);
-      };
-      try{
-       // Photos over the server's 10 MB limit are shrunk first, so one oversized photo does not stop the whole import.
-       const upload=await fitImageForUpload(entry.file).catch(()=>entry.file);
-       try{ids[idx]=await catalogueService.upload(upload,onRetry);}
-       catch{ids[idx]=await catalogueService.upload(upload,onRetry);}
-      }catch(e){failed=true;throw e;}
-      finished++;
-      setStats(s=>s?{...s,filesDone:s.filesDone+1,retryAttempt:0}:s);
-     }
-    };
-    await Promise.all(Array.from({length:Math.min(uploadWorkers,item.files.length)},worker));
-    item.files.forEach((entry,idx)=>d.media.push({id:ids[idx],role:entry.role,name:entry.file.name}));
-    pending.push(d);
-    pendingNames.push(rowKey);
-    if(pending.length>=10)await flushBatch();
-   }
+    return {item,d,ids:new Array<string>(item.files.length),finished:0};
+   });
+   const queue=jobs.flatMap(job=>job.item.files.map((entry,idx)=>({job,entry,idx})));
+   let next=0,failed=false,flushing=Promise.resolve();
+   const worker=async()=>{
+    while(!failed&&next<queue.length){
+     const {job,entry,idx}=queue[next++];
+     const {item}=job;
+     const label={current:++done,total:totalFiles,name:item.name};
+     setProgress(t('catalogue.importProgress',label));
+     setRowState(prev=>({...prev,[item.key]:{status:'uploading',done:Math.min(item.files.length,job.finished+1),total:item.files.length}}));
+     setStats(s=>s?{...s,activeName:item.name,activeFileIndex:Math.min(item.files.length,job.finished+1),activeFileTotal:item.files.length}:s);
+     const onRetry=(attempt:number)=>{
+      setProgress(t('catalogue.importRetrying',{...label,attempt}));
+      setStats(s=>s?{...s,retryAttempt:attempt}:s);
+     };
+     try{
+      // Photos over the server's 10 MB limit are shrunk first, so one oversized photo does not stop the whole import.
+      const upload=await (quality==='fast'?shrinkForFastUpload(entry.file):fitImageForUpload(entry.file)).catch(()=>entry.file);
+      try{job.ids[idx]=await catalogueService.upload(upload,onRetry);}
+      catch{job.ids[idx]=await catalogueService.upload(upload,onRetry);}
+      job.finished++;
+      setStats(s=>s?{...s,filesDone:s.filesDone+1,bytesDone:s.bytesDone+entry.file.size,retryAttempt:0}:s);
+      if(job.finished===item.files.length){
+       item.files.forEach((f,n)=>job.d.media.push({id:job.ids[n],role:f.role,name:f.file.name}));
+       pending.push(job.d);
+       pendingNames.push(item.key);
+       // Saves run one after another while the other workers keep uploading.
+       if(pending.length>=10){flushing=flushing.then(flushBatch);await flushing;}
+      }
+     }catch(e){failed=true;throw e;}
+    }
+   };
+   const results=await Promise.allSettled(Array.from({length:Math.min(uploadWorkers,queue.length)},worker));
+   const problem=results.find((r):r is PromiseRejectedResult=>r.status==='rejected');
+   if(problem)throw problem.reason;
 
    await flushBatch();
    setItems([]);
@@ -141,15 +153,14 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
   }catch(e){
    if(pending.length){try{const part=await catalogueService.save(pending.splice(0,pending.length));saved.push(...part);onSaved(part);}catch{}}
    setError((e as Error).message);
-  }finally{setBusy(false);}
+  }finally{window.removeEventListener('beforeunload',warnBeforeLeaving);setBackground(false);setBusy(false);}
  }
 
- const pct=stats&&stats.filesTotal>0?Math.min(100,Math.round((stats.filesDone/stats.filesTotal)*100)):0;
+ const pct=stats&&stats.bytesTotal>0?Math.min(100,Math.round((stats.bytesDone/stats.bytesTotal)*100)):0;
  const etaText=(()=>{
-  if(!stats||stats.filesDone<2)return t('catalogue.importCalculating');
+  if(!stats||stats.filesDone<2||!stats.bytesDone)return t('catalogue.importCalculating');
   const elapsedSec=(Date.now()-stats.startedAt)/1000;
-  const remainingFiles=Math.max(0,stats.filesTotal-stats.filesDone);
-  const etaSec=(elapsedSec/stats.filesDone)*remainingFiles;
+  const etaSec=(elapsedSec/stats.bytesDone)*Math.max(0,stats.bytesTotal-stats.bytesDone);
   return t('catalogue.importEta',{eta:formatEta(etaSec)});
  })();
 
@@ -163,27 +174,31 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
   return <span className={`${styles.importPill} ${styles.pillQueued}`}>{t(existing(i)?'catalogue.willAppend':'catalogue.willCreate')}</span>;
  };
 
- return <Dialog title={t('catalogue.importTitle')} onClose={onClose} busy={busy} footer={<><span className={styles.count}>{progress}</span><button disabled={busy} onClick={onClose}>{t('common.close')}</button><button className={styles.primary} disabled={busy||!items.length} onClick={()=>void run()}>{t('catalogue.importNow')}</button></>}>
- {error&&<div role="alert" className={styles.error}>{error}</div>}<p>{t('catalogue.folderHelp')}</p><p className={styles.subtle}>{t('catalogue.importLimit')}</p>
- <div className={styles.fieldGrid}>{groups.map(key=><label key={key}>{t('catalogue.fields.'+key)}<input value={defaults[key]} list={'import-'+key} onChange={e=>{setError('');setDefaults({...defaults,[key]:e.target.value});}}/><datalist id={'import-'+key}>{options.filter(o=>o.group===key).map(o=><option key={o.id} value={o.value}/>)}</datalist></label>)}<label>{t('catalogue.duplicates')}<select value={duplicate} onChange={e=>setDuplicate(e.target.value)}><option value="skip">{t('catalogue.skipExisting')}</option><option value="append">{t('catalogue.appendMedia')}</option></select></label><label><input type="checkbox" checked={defaults.bookmatch} onChange={e=>setDefaults({...defaults,bookmatch:e.target.checked})}/>{t('catalogue.fields.bookmatch')}</label></div>
- {stats&&<div className={styles.importProgressCard} role="status" aria-live="polite">
+ const progressCard=stats&&<div className={styles.importProgressCard} role="status" aria-live="polite">
   <div className={styles.importProgressTop}>
    <span>{stats.savingBatch?t('catalogue.importSavingBatch'):`${stats.activeName} (${stats.activeFileIndex}/${stats.activeFileTotal})`}</span>
    <span className={styles.importProgressMeta}><span>{pct}%</span><span>·</span><span>{etaText}</span></span>
   </div>
   <div className={styles.importProgressTrack}><div className={styles.importProgressFill} style={{width:`${pct}%`}}/></div>
   <div className={styles.importProgressSub}>
-   <span>{t('catalogue.importStats',{filesDone:stats.filesDone,filesTotal:stats.filesTotal,designsSaved:stats.designsSaved,designsTotal:stats.designsTotal})}</span>
+   <span>{t('catalogue.importStats',{filesDone:stats.filesDone,filesTotal:stats.filesTotal,designsSaved:stats.designsSaved,designsTotal:stats.designsTotal})} · {formatSize(stats.bytesDone)} / {formatSize(stats.bytesTotal)}</span>
    {stats.retryAttempt>0&&<span className={styles.importRetryText}>{t('catalogue.importRetrying',{current:stats.filesDone+1,total:stats.filesTotal,name:stats.activeName,attempt:stats.retryAttempt})}</span>}
   </div>
- </div>}
+ </div>;
+ // Hidden, not closed: the upload keeps running while the product list is used.
+ if(background&&stats)return <aside className={styles.importBackground} aria-label={t('catalogue.importTitle')}>{progressCard}<p className={styles.subtle}>{t('catalogue.importKeepOpen')}</p><button type="button" onClick={()=>setBackground(false)}>{t('catalogue.importShow')}</button></aside>;
+
+ return <Dialog title={t('catalogue.importTitle')} onClose={onClose} busy={busy} footer={<><span className={styles.count}>{progress}</span>{busy&&stats&&<button type="button" onClick={()=>setBackground(true)}>{t('catalogue.importBackground')}</button>}<button disabled={busy} onClick={onClose}>{t('common.close')}</button><button className={styles.primary} disabled={busy||!items.length} onClick={()=>void run()}>{t('catalogue.importNow')}</button></>}>
+ {error&&<div role="alert" className={styles.error}>{error}</div>}<p>{t('catalogue.folderHelp')}</p><p className={styles.subtle}>{t('catalogue.importLimit')}</p>
+ <div className={styles.fieldGrid}>{groups.map(key=><label key={key}>{t('catalogue.fields.'+key)}<input value={defaults[key]} list={'import-'+key} onChange={e=>{setError('');setDefaults({...defaults,[key]:e.target.value});}}/><datalist id={'import-'+key}>{options.filter(o=>o.group===key).map(o=><option key={o.id} value={o.value}/>)}</datalist></label>)}<label>{t('catalogue.duplicates')}<select value={duplicate} onChange={e=>setDuplicate(e.target.value)}><option value="skip">{t('catalogue.skipExisting')}</option><option value="append">{t('catalogue.appendMedia')}</option></select></label><label>{t('catalogue.importQuality')}<select value={quality} disabled={busy} onChange={e=>setQuality(e.target.value as 'original'|'fast')}><option value="original">{t('catalogue.importQualityOriginal')}</option><option value="fast">{t('catalogue.importQualityFast')}</option></select></label><label><input type="checkbox" checked={defaults.bookmatch} onChange={e=>setDefaults({...defaults,bookmatch:e.target.checked})}/>{t('catalogue.fields.bookmatch')}</label></div>
+ {progressCard}
  <div className={styles.upload} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)void stage(Array.from(e.dataTransfer.files));}}>
   <div className={styles.uploadActions}>
    <label className={`${styles.uploadBtn} ${styles.uploadBtnPrimary}`}><Upload size={16}/>{t('catalogue.chooseFiles')}<input className={styles.hiddenFileInput} type="file" multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label>
    <label className={styles.uploadBtn}><FolderUp size={16}/>{t('catalogue.chooseFolder')}<input className={styles.hiddenFileInput} type="file" {...({webkitdirectory:'',directory:''} as InputHTMLAttributes<HTMLInputElement>)} multiple disabled={busy} onChange={e=>{void stage(Array.from(e.target.files||[]));e.target.value='';}}/></label>
   </div>
  </div>
- <p role="status">{t('catalogue.importReview',{count:items.length,ignored})}</p>
+ <p role="status">{t('catalogue.importReview',{count:items.length,ignored})}{!!items.length&&` · ${formatSize(items.reduce((n,i)=>n+sizeOf(i),0))}`}</p>
  {!!items.length&&<table className={styles.importTable}><thead><tr><th>{t('catalogue.fields.name')}</th><th>{t('catalogue.fields.size')}</th><th>{t('catalogue.fields.surface')}</th><th>{t('catalogue.files')}</th><th>{t('catalogue.result')}</th></tr></thead><tbody>{items.map(i=><tr key={i.key}><td><div>{i.name}</div><div className={styles.subtle}>{i.files.slice(0,3).map(f=>f.file.name).join(', ')}{i.files.length>3?` (+${i.files.length-3})`:''}</div></td><td>{i.size?`${i.size}${i.thickness?` · ${i.thickness} mm`:''}`:'—'}</td><td>{i.surface?`${known('surface',i.surface)}${i.collection?` · ${i.collection}`:''}`:'—'}</td><td>{i.files.length}</td><td>{renderAction(i)}</td></tr>)}</tbody></table>}
  </Dialog>;
 }

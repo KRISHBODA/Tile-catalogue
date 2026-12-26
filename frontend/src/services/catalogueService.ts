@@ -125,6 +125,17 @@ async function ensureImageUnderLimit(file: File): Promise<File> {
   }
 }
 
+// Upload requests share these slots across all files. Waiting for a slot happens before a request's timeout starts,
+// so a slow connection does not time out requests that are only queued.
+const maxUploadRequests=6;
+let activeUploads=0;
+const uploadQueue:Array<()=>void>=[];
+async function uploadSlot<T>(task:()=>Promise<T>):Promise<T> {
+ if(activeUploads>=maxUploadRequests)await new Promise<void>(resolve=>uploadQueue.push(resolve));
+ else activeUploads++;
+ // A finished request hands its slot straight to the next one waiting.
+ try{return await task();}finally{const next=uploadQueue.shift();if(next)next();else activeUploads--;}
+}
 const uploadAttempts=6;
 const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 // Resolves at once when online; otherwise waits for the browser to report the connection is back.
@@ -160,15 +171,15 @@ export const catalogueService={
  async upload(rawFile:File,onRetry?:(attempt:number)=>void) {
    const file=await ensureImageUnderLimit(rawFile);
    const chunkSize=3*1024*1024;
-   const send=(path:string,body:BodyInit,timeoutMs:number,type?:string)=>withRetry(()=>apiClient.request<{id:string}>(base+path,{method:'POST',timeoutMs,headers:type?{'Content-Type':type}:undefined,body}),onRetry);
+   const send=(path:string,body:BodyInit,timeoutMs:number,type?:string)=>withRetry(()=>uploadSlot(()=>apiClient.request<{id:string}>(base+path,{method:'POST',timeoutMs,headers:type?{'Content-Type':type}:undefined,body})),onRetry);
    let id:string;
    // A file that fits in one piece goes in a single request: the server then stores it once, with nothing to reassemble.
-   if(file.size<=chunkSize)id=(await send('/media',file,120000,'application/octet-stream')).id;
+   if(file.size<=chunkSize)id=(await send('/media',file,180000,'application/octet-stream')).id;
    else{
      const upload=crypto.randomUUID(),count=Math.ceil(file.size/chunkSize);
      // Larger files are cut into pieces, which are sent together rather than one after another.
      let next=0;
-     const worker=async()=>{while(next<count){const index=next++;await send('/media/uploads/'+upload+'/'+index,file.slice(index*chunkSize,(index+1)*chunkSize),60000,'application/octet-stream');}};
+     const worker=async()=>{while(next<count){const index=next++;await send('/media/uploads/'+upload+'/'+index,file.slice(index*chunkSize,(index+1)*chunkSize),180000,'application/octet-stream');}};
      await Promise.all(Array.from({length:Math.min(3,count)},worker));
      id=(await send('/media/uploads/'+upload+'/finish',JSON.stringify({count,size:file.size}),120000)).id;
    }

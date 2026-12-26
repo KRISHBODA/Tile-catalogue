@@ -353,7 +353,7 @@
     "importRetrying": "Connection interrupted, retrying {current}/{total} · {name} (attempt {attempt})",
     "importComplete": "Imported {count} designs successfully.",
     "importComplete_one": "Imported {count} design successfully.",
-    "allSkipped": "Nothing to import: all of these designs are already in your product list.",
+    "allSkipped": "Nothing to import: all of these designs are already in your product list. To add them to another collection, type it under \"Values for anything the folders don't mention\".",
     "files": "Files",
     "result": "Action",
     "willSkip": "Already in list",

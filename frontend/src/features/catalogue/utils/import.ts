@@ -2,7 +2,7 @@ import { unzipSync } from 'fflate';
 import type { MediaRole } from '../types';
 
 export interface ImportItem {
-  /** Unique per size + finish + name, so the same name under two finishes stays two designs. */
+  /** Unique per collection + size + finish + name, so the same name in two collections or finishes stays two designs. */
   key: string;
   name: string;
   size: string;
@@ -245,7 +245,7 @@ export async function prepareImport(
     }
     // Folders between the size and the finish (e.g. 600x1200 / ENDLESS / GLOSSY) name the collection, else the one above the size.
     const collection = after.join(' ') || before[before.length - 1] || '';
-    const key = [size, surface, name].join('|').toLowerCase();
+    const key = [collection, size, surface, name].join('|').toLowerCase();
     if (!grouped.has(key)) grouped.set(key, { key, name, size, thickness, surface, body, collection, files: [] });
     grouped.get(key)!.files.push({ file, role });
   }

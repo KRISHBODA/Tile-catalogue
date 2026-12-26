@@ -59,8 +59,11 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
 
  // A design already in the library is the same one only if name, size and finish agree (when the folders gave a size or finish).
  const sizeKey=(value:string)=>value.toLowerCase().replace(/mm|\s/g,'').replace('×','x');
+ // The collection counts only when a folder names it or one was typed in; the untouched standard value says nothing about the design.
+ const collectionOf=(item:ImportItem)=>item.collection||(defaults.collection===t('catalogue.importDefaultCollection')?'':defaults.collection.trim());
+ const sameText=(a:string,b:string)=>a.trim().toLowerCase()===b.trim().toLowerCase();
  // Removed designs stay on the server as trash but no longer count, so a folder can be imported again after its designs were removed.
- const existing=(item:ImportItem)=>designs.find(d=>!d.deletedAt&&d.name.trim().toLowerCase()===item.name.toLowerCase()&&(!item.size||sizeKey(d.size)===sizeKey(item.size))&&(!item.surface||d.surface.trim().toLowerCase()===item.surface.toLowerCase()));
+ const existing=(item:ImportItem)=>designs.find(d=>!d.deletedAt&&d.name.trim().toLowerCase()===item.name.toLowerCase()&&(!item.size||sizeKey(d.size)===sizeKey(item.size))&&(!item.surface||d.surface.trim().toLowerCase()===item.surface.toLowerCase())&&(!collectionOf(item)||sameText(d.collection,collectionOf(item))));
  const sizeOf=(item:ImportItem)=>item.files.reduce((n,f)=>n+f.file.size,0);
  // Use the library's own spelling of a finish or collection when the folder name matches one ("MATT" -> "Matt").
  const known=(group:string,value:string)=>value?options.find(o=>o.group===group&&o.value.trim().toLowerCase()===value.toLowerCase())?.value??value:value;

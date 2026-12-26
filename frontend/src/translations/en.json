@@ -110,7 +110,7 @@
     "createPdf": "Create PDF",
     "preparingPdf": "Preparing PDF…",
     "pageArtworkNotice": "Build your catalogue in order: story pages, product index, selected designs, technical pages, then the contact page.",
-    "endlessStoryName": "Endless Collection · 10 opening pages",
+    "endlessStoryName": "1200x1800 Endless Marvel Collection",
     "storyTemplateReady": "{count} pages included",
     "storyTemplateReady_one": "{count} page included",
     "indexTemplateCount": "{count} index pages included",
@@ -122,7 +122,7 @@
     "technicalSection": "Technical pages",
     "technicalTemplateName": "Endless Collection · Technical pages",
     "contactSection": "Contact page",
-    "contactTemplateName": "Flais contact page",
+    "contactTemplateName": "Contact details page",
     "pageCount": "{count} pages",
     "pageCount_one": "{count} page",
     "excluded": "Excluded",
@@ -195,7 +195,7 @@
         "text": "Press Create PDF, then Download. It is also saved in Catalogue History."
       }
     },
-    "fullBodyStoryName": "Full Body 800 × 2400 mm · 10 story pages",
+    "fullBodyStoryName": "800x2400 Coloris Collection F.B.",
     "fullBodyDesignName": "Full body layout",
     "fullBody": {
       "full": "Full",
@@ -210,7 +210,7 @@
       "range": "Range",
       "noRoom": "No room photo"
     },
-    "masterStoryName": "Master 600 × 1200 mm · 4 opening pages",
+    "masterStoryName": "600x1200 Master Collection",
     "hangingDesignName": "Hanging tile layout",
     "hanging": {
       "designName": "Design Name",
@@ -224,13 +224,13 @@
       "its": "It's",
       "different": "Different"
     },
-    "fabrelaStoryName": "Fabrela Colour Body 800 × 2400 mm · 9 story pages",
-    "cosmostoneStoryName": "Cosmostone Full Body 800 × 2400 mm · 7 story pages",
-    "marmorisStoryName": "Marmoris Full Body 800 × 2400 mm · 7 story pages",
-    "ravelloStoryName": "Ravello Full Body 800 × 2400 mm · 7 story pages",
-    "veneziaStoryName": "Venezia Full Body 800 × 2400 mm · 7 story pages",
-    "glassStoryName": "Glass Collection 800 × 1600 mm · 4 story pages",
-    "extraMaxStoryName": "Extra Max 1200 × 2400 mm · 9 story pages",
+    "fabrelaStoryName": "800x2400 Fabrela Collection C.B.",
+    "cosmostoneStoryName": "800x2400 Cosmostone Collection F.B.",
+    "marmorisStoryName": "800x2400 Marmoris Collection F.B.",
+    "ravelloStoryName": "800x2400 Ravello Collection F.B.",
+    "veneziaStoryName": "800x2400 Venezia Collection F.B.",
+    "glassStoryName": "800x1600 Master Collection",
+    "extraMaxStoryName": "1200x2400 Extra Max Collection C.B.",
     "framedIndexName": "6 per row"
   },
   "errors": {

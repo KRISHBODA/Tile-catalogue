@@ -38,7 +38,7 @@ const wrapperFolder = /^(?:new folder(?: with items)?|untitled folder|archive)(?
 const sizeFolder = /(\d{2,5})\s*[x×]\s*(\d{2,5})/i;
 const junkFile = /^(?:thumbs\.db|desktop\.ini|\..*)$/i;
 // Words that make up finish names; a folder built only from these ("MATT", "High Gloss") is a finish, not a design.
-const finishWords = new Set(['matt', 'matte', 'glossy', 'gloss', 'high', 'super', 'semi', 'polished', 'satin', 'carving', 'sugar', 'lappato', 'rustic', 'rocker', 'punch', 'structured', 'honed', 'finish', 'surface']);
+const finishWords = new Set(['liso', 'matt', 'matte', 'glossy', 'gloss', 'high', 'super', 'semi', 'polished', 'satin', 'carving', 'sugar', 'lappato', 'rustic', 'rocker', 'punch', 'structured', 'honed', 'finish', 'surface']);
 const finishModifiers = new Set(['high', 'super', 'semi', 'finish', 'surface']);
 const bodyNames = new Set(['porcelain', 'ceramic', 'full body', 'fullbody', 'white body', 'double charge', 'gvt', 'pgvt']);
 const plain = (value: string) => value.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
@@ -166,7 +166,8 @@ export async function prepareImport(
 
   const surfaces = new Set(known.surface.map(plain)), bodies = new Set(known.body.map(plain)), collections = new Set(known.collection.map(plain));
   const isFinish = (value: string) => {
-    const words = plain(value).split(' ');
+    // Combined finishes are written with a sign, e.g. LISO+CARVING.
+    const words = plain(value.replace(/[+&,]/g, ' ')).split(' ').filter(Boolean);
     return surfaces.has(plain(value)) || (words.every((w) => finishWords.has(w)) && words.some((w) => !finishModifiers.has(w)));
   };
   const isBody = (value: string) => bodies.has(plain(value)) || bodyNames.has(plain(value));

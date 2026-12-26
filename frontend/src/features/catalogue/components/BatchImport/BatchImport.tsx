@@ -26,6 +26,8 @@ interface UploadStats {
   startedAt: number;
 }
 
+const specColumns=['size','collection','surface','body','thickness'] as const;
+
 // Photos prepared and uploaded at the same time, across all designs.
 const uploadWorkers=6;
 
@@ -42,13 +44,15 @@ function formatEta(seconds: number): string {
 
 export function BatchImport({designs,options,onSaved,onComplete,onClose}:{designs:CatalogueDesign[];options:CatalogueOption[];onSaved:(d:CatalogueDesign[])=>void;onComplete?:(count:number)=>void;onClose:()=>void}) {
  const {t}=useTranslation();
- const [items,setItems]=useState<ImportItem[]>([]),[defaults,setDefaults]=useState(()=>({...blank(),collection:t('catalogue.importDefaultCollection')})),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
+ const [items,setItems]=useState<ImportItem[]>([]),[typed,setTyped]=useState<Record<typeof groups[number],string>>({size:'',collection:'',surface:'',body:'',tags:'',thickness:''}),[bookmatch,setBookmatch]=useState(false),[ignored,setIgnored]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(''),[duplicate,setDuplicate]=useState('skip');
  const [stats,setStats]=useState<UploadStats|null>(null);
  const [quality,setQuality]=useState<'original'|'fast'>('original'),[background,setBackground]=useState(false);
  const [rowState,setRowState]=useState<Record<string,{status:'queued'|'uploading'|'saved';done?:number;total?:number}>>({});
 
  useEffect(()=>{if(error)toast.error(error);},[error]);
 
+ // Used only when neither the form nor the folder and file names give a value.
+ const standard={...blank(),collection:t('catalogue.importDefaultCollection')};
  const namesOf=(group:string)=>options.filter(o=>o.group===group).map(o=>o.value);
  async function stage(files:File[]) {
   setBusy(true);setError('');setStats(null);setRowState({});
@@ -59,25 +63,17 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
 
  // A design already in the library is the same one only if name, size and finish agree (when the folders gave a size or finish).
  const sizeKey=(value:string)=>value.toLowerCase().replace(/mm|\s/g,'').replace('×','x');
- // The collection counts only when a folder names it or one was typed in; the untouched standard value says nothing about the design.
- const collectionOf=(item:ImportItem)=>item.collection||(defaults.collection===t('catalogue.importDefaultCollection')?'':defaults.collection.trim());
+ // A value typed in the form wins, then the folder or file name; empty means neither gave one.
+ const given=(item:ImportItem,key:typeof specColumns[number])=>{const value=typed[key].trim();return known(key,(key==='size'?value.replace(/\s*[x×]\s*/i,' × '):value)||item[key]);};
  const sameText=(a:string,b:string)=>a.trim().toLowerCase()===b.trim().toLowerCase();
  // Removed designs stay on the server as trash but no longer count, so a folder can be imported again after its designs were removed.
- const existing=(item:ImportItem)=>designs.find(d=>!d.deletedAt&&d.name.trim().toLowerCase()===item.name.toLowerCase()&&(!item.size||sizeKey(d.size)===sizeKey(item.size))&&(!item.surface||d.surface.trim().toLowerCase()===item.surface.toLowerCase())&&(!collectionOf(item)||sameText(d.collection,collectionOf(item))));
+ const existing=(item:ImportItem)=>{const size=given(item,'size'),surface=given(item,'surface'),collection=given(item,'collection');return designs.find(d=>!d.deletedAt&&sameText(d.name,item.name)&&(!size||sizeKey(d.size)===sizeKey(size))&&(!surface||sameText(d.surface,surface))&&(!collection||sameText(d.collection,collection)));};
  const sizeOf=(item:ImportItem)=>item.files.reduce((n,f)=>n+f.file.size,0);
  // Use the library's own spelling of a finish or collection when the folder name matches one ("MATT" -> "Matt").
  const known=(group:string,value:string)=>value?options.find(o=>o.group===group&&o.value.trim().toLowerCase()===value.toLowerCase())?.value??value:value;
 
- // What the folders and file names say about a design, falling back to the shared values for anything they leave out.
- const specsOf=(item:ImportItem)=>({
-  size:item.size||defaults.size,
-  thickness:item.thickness||defaults.thickness,
-  collection:known('collection',item.collection)||defaults.collection,
-  surface:known('surface',item.surface)||defaults.surface,
-  body:known('body',item.body)||defaults.body,
- });
- const specColumns=['size','collection','surface','body','thickness'] as const;
- const filled=items.some(i=>!existing(i)&&specColumns.some(k=>!i[k]));
+ const specsOf=(item:ImportItem)=>Object.fromEntries(specColumns.map(k=>[k,given(item,k)||standard[k]])) as Record<typeof specColumns[number],string>;
+ const filled=items.some(i=>!existing(i)&&specColumns.some(k=>!given(i,k)));
 
  async function run() {
   setBusy(true);setError('');
@@ -88,7 +84,7 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
   try {
    let done=0;
    const targets=items.filter(item=>!(existing(item)&&duplicate==='skip'));
-   const incomplete=targets.find(item=>!existing(item)&&!valid({...defaults,...specsOf(item),name:item.name}));
+   const incomplete=targets.find(item=>!existing(item)&&!valid({...standard,...specsOf(item),name:item.name}));
    if(incomplete)throw new Error(t('catalogue.importInvalid',{name:incomplete.name}));
    if(!targets.length){setProgress(t('catalogue.allSkipped'));return;}
 
@@ -117,8 +113,8 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
    // Photos of all designs share one pool of workers, so no upload slot waits for a single design to finish.
    const jobs=targets.map(item=>{
     const old=existing(item);
-    const d=old?structuredClone(old):{...structuredClone(defaults),name:item.name,code:crypto.randomUUID()};
-    // Specs read from the folders win over the defaults for new designs.
+    const d=old?structuredClone(old):{...blank(),tags:typed.tags.trim(),bookmatch,name:item.name,code:crypto.randomUUID()};
+    // Typed values, then folder and file names, describe new designs.
     if(!old)Object.assign(d,specsOf(item));
     return {item,d,ids:new Array<string>(item.files.length),finished:0};
    });
@@ -211,10 +207,10 @@ export function BatchImport({designs,options,onSaved,onComplete,onClose}:{design
  </div>
  <div className={styles.fieldGrid}><label>{t('catalogue.duplicates')}<select value={duplicate} onChange={e=>setDuplicate(e.target.value)}><option value="skip">{t('catalogue.skipExisting')}</option><option value="append">{t('catalogue.appendMedia')}</option></select></label><label>{t('catalogue.importQuality')}<select value={quality} disabled={busy} onChange={e=>setQuality(e.target.value as 'original'|'fast')}><option value="original">{t('catalogue.importQualityOriginal')}</option><option value="fast">{t('catalogue.importQualityFast')}</option></select></label></div>
  <details className={styles.importDefaults}><summary>{t('catalogue.importDefaults')}</summary><p className={styles.subtle}>{t('catalogue.importDefaultsHelp')}</p>
- <div className={styles.fieldGrid}>{groups.map(key=><label key={key}>{t('catalogue.fields.'+key)}<input value={defaults[key]} list={'import-'+key} onChange={e=>{setError('');setDefaults({...defaults,[key]:e.target.value});}}/><datalist id={'import-'+key}>{options.filter(o=>o.group===key).map(o=><option key={o.id} value={o.value}/>)}</datalist></label>)}<label><input type="checkbox" checked={defaults.bookmatch} onChange={e=>setDefaults({...defaults,bookmatch:e.target.checked})}/>{t('catalogue.fields.bookmatch')}</label></div>
+ <div className={styles.fieldGrid}>{groups.map(key=><label key={key}>{t('catalogue.fields.'+key)}<input value={typed[key]} placeholder={t(key==='tags'?'catalogue.importNoTags':'catalogue.importFromFolder')} list={'import-'+key} onChange={e=>{setError('');setTyped({...typed,[key]:e.target.value});}}/><datalist id={'import-'+key}>{options.filter(o=>o.group===key).map(o=><option key={o.id} value={o.value}/>)}</datalist></label>)}<label><input type="checkbox" checked={bookmatch} onChange={e=>setBookmatch(e.target.checked)}/>{t('catalogue.fields.bookmatch')}</label></div>
  </details>
  <p role="status">{t('catalogue.importReview',{count:items.length,ignored})}{!!items.length&&` · ${formatSize(items.reduce((n,i)=>n+sizeOf(i),0))}`}</p>
  {filled&&<p className={styles.subtle}>{t('catalogue.importFilled')}</p>}
- {!!items.length&&<table className={styles.importTable}><thead><tr><th>{t('catalogue.fields.name')}</th>{specColumns.map(k=><th key={k}>{t('catalogue.fields.'+k)}</th>)}<th>{t('catalogue.files')}</th><th>{t('catalogue.result')}</th></tr></thead><tbody>{items.map(i=>{const specs=specsOf(i);return <tr key={i.key}><td><div>{i.name}</div><div className={styles.subtle}>{i.files.slice(0,3).map(f=>f.file.name).join(', ')}{i.files.length>3?` (+${i.files.length-3})`:''}</div></td>{specColumns.map(k=><td key={k} className={i[k]?undefined:styles.importFallback}>{specs[k]}{!i[k]&&specs[k]&&' *'}</td>)}<td>{i.files.length}</td><td>{renderAction(i)}</td></tr>;})}</tbody></table>}
+ {!!items.length&&<table className={styles.importTable}><thead><tr><th>{t('catalogue.fields.name')}</th>{specColumns.map(k=><th key={k}>{t('catalogue.fields.'+k)}</th>)}<th>{t('catalogue.files')}</th><th>{t('catalogue.result')}</th></tr></thead><tbody>{items.map(i=>{const specs=specsOf(i);return <tr key={i.key}><td><div>{i.name}</div><div className={styles.subtle}>{i.files.slice(0,3).map(f=>f.file.name).join(', ')}{i.files.length>3?` (+${i.files.length-3})`:''}</div></td>{specColumns.map(k=><td key={k} className={given(i,k)?undefined:styles.importFallback}>{specs[k]}{!given(i,k)&&' *'}</td>)}<td>{i.files.length}</td><td>{renderAction(i)}</td></tr>;})}</tbody></table>}
  </Dialog>;
 }
